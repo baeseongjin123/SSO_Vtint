@@ -153,10 +153,10 @@ COUNTEREXAMPLES.md의 분류(BUG 10 / SCOPE 3 / PAPER 1)를 원논문(week11 `03
   slot 1  : mov rax,[rbp-0x140]; mov rax,[rax]; add rax,0x8;  mov rdx,[rax]; ...; call rdx
   slot 20 : mov rax,[rax]; add rax,0xa0; mov rdx,[rax]
   delete p: mov rdx,[rax]; add rdx,0x30; mov rdx,[rdx]; mov rdi,rax; call rdx     ← base=rdx, this=rax
-  sum6    : mov rax,[rax]; add rax,0x20; mov r10,[rax]; (인자 계산 26개 명령) ...; call r10
+  sum6    : mov rax,[rax]; add rax,0x20; mov r10,[rax]; (인자 계산 24개 명령) ...; call r10
   ```
   - R6: BitCover는 slot load **바로 앞**이 base load여야만 인정했다. slot k≥1은 사이에 `add base, k*8`이 있어서 놓쳤다.
-  - R7: call에서 거꾸로 최대 10개 명령까지만 slot load를 찾았다. `sum6` 호출은 26개.
+  - R7: call에서 거꾸로 최대 10개 명령까지만 slot load를 찾았다. `sum6` 호출은 24개(BitCover 실측 gap_insns).
   - R3: 트램펄린이 base 레지스터만 저장했다. 검사 함수가 rax·rcx·rdx·rsi·rdi·r8~r11을 덮어쓴다.
 - **R3 재현** (R6·R7만 고치고 트램펄린은 그대로 둔 상태): `N_vdtor` 보호 후 **크래시**(Segmentation fault). `K_heap_slot1/vdtor/args`는 READONLY/99로 바뀜 → 계측은 붙었지만 정상 경로를 깨뜨린다. HANDOFF 문서의 관찰과 같다.
 - **수정**:
