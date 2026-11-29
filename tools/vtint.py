@@ -57,7 +57,7 @@ def pipeline(vuln_exe, out_hardened, verbose=True):
         print("┌─ [1] ELFParser ─ ELF 파싱 · 후보 vtable 식별")
         for v in pr["candidate_vtables"]:
             print("│   후보 vtable %-14s @0x%x  (addr_point 0x%x, slot0=0x%x)"
-                  % (v["name"], v["vaddr"], v["addr_point"], v["entries"][0]))
+                  % (v["name"], v["vaddr"], v["addr_point"], v["entries"][0] if v["entries"] else 0))
     # 2) BitCover
     cov = bitcover.run(vuln_exe)
     if verbose:
@@ -136,7 +136,11 @@ def main():
     args = ap.parse_args()
     if args.cmd == "pipeline":
         out = args.out or (args.vuln + "_hardened")
-        pipeline(args.vuln, out)
+        try:
+            pipeline(args.vuln, out)
+        except vrewriter.UnsupportedInput as e:
+            print("[VTint] 거부: %s" % e, file=sys.stderr)
+            sys.exit(3)
     elif args.cmd == "judge":
         r = judge(args.exe, args.mode)
         print("판정: %s" % r["verdict"])

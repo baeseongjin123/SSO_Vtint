@@ -83,15 +83,17 @@ flowchart TD
 
 | 단계 | 파일 | 역할 | 사용 도구 |
 |---|---|---|---|
-| ① ELFParser | `tools/elfparser.py` | ELF 파싱, 읽기전용 섹션에서 **코드 포인터 배열 = 후보 vtable** 식별 | pyelftools |
-| ② BitCover | `tools/bitcover.py` | 디스어셈블, **가상 호출 지점**(`mov base,[this]→mov slot,[base]→call slot`) 과 **vtable 참조**(생성자 vfptr 대입) 식별 | capstone |
-| ③ VRewriter | `tools/vrewriter.py` | 읽기전용 `vtsec` 생성·vtable 이전·페이지 ID 기록, 참조 패치, 가상 호출에 **트램펄린 detour** 로 검사 삽입 | LIEF + freestanding 검사 루틴 |
+| ① ELFParser | `tools/elfparser.py` | ELF 파싱, **vtable 그룹**(`_ZTV*`·`_ZTC*` 심볼 크기, 다중·가상 상속의 모든 주소점) 식별. 심볼이 없으면 읽기전용 섹션의 코드 포인터 배열 스캔 | pyelftools |
+| ② BitCover | `tools/bitcover.py` | 디스어셈블, **가상 호출 지점**(`mov base,[this]→[add base,k*8]→mov slot,[base]→…→call slot`) 과 **vtable 참조**(생성자 immediate + VTT·전역 객체 등 데이터 칸) 식별. `-O1/-O2`의 `call [reg+disp]`·PIE 는 거부 | capstone |
+| ③ VRewriter | `tools/vrewriter.py` | 읽기전용 `vtsec` 생성·vtable 그룹 이전·**페이지마다 ID** 기록, 코드·데이터 참조 패치, 가상 호출에 **트램펄린 detour**(caller-saved 레지스터·플래그 보존)로 검사 삽입 | LIEF + freestanding 검사 루틴 |
+
+> 13주차(2026-11-29) 수정 반영: 반례 R1~R12 처리 내용은 [`docs/week13/WORKLOG_구현.md`](docs/week13/WORKLOG_구현.md).
 
 ### 재작성 결과(메모리 레이아웃)
 ```
 원본 .rodata 의 vtable  ──이전──▶  vtsec (0x500000, r--p)
-                                   ├ [0x500000] 8바이트 랜덤 ID   ← 페이지 선두
-                                   ├ [0x500008] _ZTV7Derived 복사본
+                                   ├ [0x500000] 8바이트 랜덤 ID   ← 페이지 선두 (4KB 페이지마다 반복)
+                                   ├ [0x500008] _ZTV7Derived 복사본 (그룹 단위, 페이지 경계에 걸치지 않게 배치)
                                    └ [0x500030] _ZTV4Base   복사본
 검사 코드 세그먼트        ──주입──▶  code (0x600000, r-x)
                                    ├ __vtint_check (freestanding, raw syscall)
@@ -101,7 +103,9 @@ flowchart TD
 ```
 
 트램펄린은 가상 호출 직전 vtable base 를 `__vtint_check(vtbl)` 로 넘긴다. 검사 루틴은
-`/proc/self/maps` 로 해당 매핑의 쓰기 가능 여부(READONLY)와 페이지 선두 ID(ID)를 확인하고,
+vtbl 이 vtsec 안이면 maps 조회 없이 페이지 선두 ID 만 확인하고(빠른 경로), 그 밖이면
+`/proc/self/maps` 를 작은 버퍼로 끝까지 읽어 해당 매핑의 쓰기 가능 여부(READONLY)와 페이지 선두 ID(ID)를 확인한다.
+ID 가 없더라도 **다른 파일(.so)의 읽기 전용 매핑이면 통과**시킨다(원논문 V-F 페일세이프).
 실패 시 `VTINT DETECTED <검사> vfptr=0x... region=[..]` 를 출력하고 **종료 코드 99** 로 중단한다.
 
 > 원리 애니메이션: [`docs/animation.html`](docs/animation.html) (브라우저로 열기)
@@ -129,14 +133,15 @@ flowchart TD
 |---|---|---|
 | 대상 포맷 | Windows PE | Linux ELF (x86-64) |
 | 읽기전용 검사 | SEH(쓰기 예외) | `/proc/self/maps` 매핑 권한 조회 |
-| vtable 식별 | relocation 테이블 | 읽기전용 섹션의 코드 포인터 배열 스캔(+심볼) |
-| 모듈 판별 | PEB 순회 | (미구현, fail-safe 생략) |
+| vtable 식별 | relocation 테이블 | `_ZTV*`/`_ZTC*` 심볼 크기로 그룹 식별(없으면 코드 포인터 배열 스캔) |
+| 데이터 속 vtable 참조 | relocation 테이블 | 데이터 섹션의 8바이트 칸 값 비교 (VTT, 상수 초기화 전역 객체) |
+| 모듈 판별(fail-safe) | PEB 순회, vtsec·ID 확인 | `/proc/self/maps` 의 dev·inode 로 '검사 루틴과 같은 파일인지' 판별 |
 
-- **적용 범위**: 사용자가 만든 테스트 바이너리는 재현을 쉽게 하려고 `-no-pie -O0` 로 컴파일한다.
-  임의 호출 지점 in-place 패치가 깨지기 쉬워, 트램펄린 detour 는 `mov base,[this]→mov slot,[base]`
-  패턴이 명확한 바이너리를 대상으로 한다(VTint 역시 컴파일러 관용구에 의존).
+- **적용 범위**: `x86-64`, `-no-pie`, g++ `-O0` 바이너리. 범위 밖 입력(PIE, `-O1/-O2`의 `call [reg+disp]`)은
+  VRewriter 가 **종료 코드 3으로 거부**한다(`--allow-partial` 로 강제 가능). VTint 역시 컴파일러 관용구에 의존한다.
 - **한계**: 이미 존재하는 정상 vtable 을 가리키게 하는 **vtable reuse** 공격은 완전히 막지 못한다
-  (논문과 동일 한계). fail-safe/멀티 모듈, PIE 는 향후 과제.
+  (논문 VII장과 동일 한계). 보호되지 않은 라이브러리의 읽기 전용 데이터는 페일세이프 때문에 ID 를 요구하지 않는다(논문 V-F와 동일).
+  maps 를 열 수 없으면(fd 고갈) vtsec 밖 vtable 호출은 탈락시킨다(fail-closed).
 
 ---
 

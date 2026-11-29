@@ -60,6 +60,7 @@ class ELFParser:
 
     def _load_symbols(self):
         syms = {}
+        self.symlist = []       # [(name, value, size)]  — vtable 그룹 크기(st_size) 용
         for secname in (".symtab", ".dynsym"):
             sec = self.elf.get_section_by_name(secname)
             if not sec:
@@ -68,7 +69,16 @@ class ELFParser:
                 v = sym["st_value"]
                 if v and sym.name:
                     syms.setdefault(v, sym.name)
+                    self.symlist.append((sym.name, v, sym["st_size"]))
         return syms
+
+    def _ro_section_of(self, addr, size):
+        """[addr, addr+size) 가 통째로 들어 있는 읽기 전용(비실행·비쓰기) 섹션."""
+        for (name, s, e) in self.ro_ranges:
+            if s <= addr and addr + size <= e:
+                _, base, data = self._section_of(s)
+                return name, base, data
+        return None, None, None
 
     def in_text(self, addr):
         return any(s <= addr < e for (s, e) in self.text_ranges)
@@ -80,7 +90,64 @@ class ELFParser:
         return None, None, None
 
     def find_candidate_vtables(self):
-        """읽기 전용 섹션에서 '코드 포인터 배열' = 후보 vtable 탐색."""
+        """후보 vtable 그룹 식별.
+
+        [13주차 R1·R4] 다중 상속·가상 상속 vtable 은 하나의 '그룹'이다.
+            [vbase/vcall offset…][offset-to-top][typeinfo][fn…]   ← 1차 주소점
+            [vcall offset…][offset-to-top(음수)][typeinfo][fn…]   ← 2차 주소점 …
+        12주차 구현은 offset-to-top == 0 인 곳부터 잘라서
+          (a) 가상 상속의 앞쪽 vbase/vcall offset 칸이 복사되지 않았고 (R1: 크래시)
+          (b) 2·3차 주소점이 후보에서 빠져 생성자가 원래 .rodata 주소를 계속 썼다 (R4: ID 오탐).
+        심볼이 있으면 _ZTV*(vtable)·_ZTC*(construction vtable) 의 st_size 로 그룹 전체를 잡고,
+        그룹 안에서 typeinfo(_ZTI*) 포인터 바로 다음 칸을 모두 주소점으로 본다.
+        심볼이 없으면(strip) 예전 패턴 스캔에 '이어지는 2차 테이블 묶기'를 더한 방식으로 대신한다.
+        """
+        groups = self._symbol_vtable_groups()
+        if groups:
+            return groups
+        return self._scan_vtables()
+
+    def _symbol_vtable_groups(self):
+        ti_addrs = {v for (n, v, s) in self.symlist if n.startswith("_ZTI")}
+        cands, seen = [], set()
+        for (n, v, size) in sorted(self.symlist, key=lambda t: t[1]):
+            if not (n.startswith("_ZTV") or n.startswith("_ZTC")) or size < 24 or v in seen:
+                continue
+            sec, base, data = self._ro_section_of(v, size)
+            if sec is None:
+                # 쓰기 가능 섹션(.data.rel.ro 의 copy relocation = libstdc++ vtable 사본 등)은 대상 아님
+                continue
+            seen.add(v)
+            off0 = v - base
+            q = lambda o: _u64(data, off0 + o)
+            aps = [v + o + 8 for o in range(8, size - 8, 8) if q(o) in ti_addrs]
+            if not aps:
+                if q(0) == 0 and q(8) == 0 and self.in_text(q(16)):   # -fno-rtti: typeinfo 0
+                    aps = [v + 16]
+                else:
+                    continue
+            entries = []
+            o = aps[0] - v
+            while o + 8 <= size and (self.in_text(q(o)) or q(o) == 0):
+                if q(o) in ti_addrs:
+                    break
+                entries.append(q(o))
+                o += 8
+            cands.append({
+                "name": n,
+                "vaddr": v,
+                "addr_point": aps[0],
+                "addr_points": aps,
+                "size": size,
+                "typeinfo": q(aps[0] - v - 8),
+                "entries": entries,
+                "section": sec,
+                "source": "symbol",
+            })
+        return cands
+
+    def _scan_vtables(self):
+        """읽기 전용 섹션에서 '코드 포인터 배열' = 후보 vtable 탐색 (심볼 없는 경우)."""
         cands = []
         for (name, start, end) in self.ro_ranges:
             _, base, data = self._section_of(start)
@@ -110,14 +177,29 @@ class ELFParser:
                 if entries and not self.in_text(ti):
                     vaddr = secbase + i
                     addr_point = vaddr + 16
+                    aps = [addr_point]
+                    # [13주차 R4] 바로 뒤에 [음수 offset-to-top][같은 typeinfo][코드 포인터…] 가
+                    # 이어지면 다중 상속 2·3차 테이블 → 같은 그룹으로 묶는다.
+                    while j + 24 <= n:
+                        ott = _u64(secbytes, j)
+                        if not (ott >= 1 << 63 and ott >= (1 << 64) - (1 << 20)):
+                            break
+                        if _u64(secbytes, j + 8) != ti or not self.in_text(_u64(secbytes, j + 16)):
+                            break
+                        aps.append(secbase + j + 16)
+                        j += 16
+                        while j + 8 <= n and self.in_text(_u64(secbytes, j)):
+                            j += 8
                     cands.append({
                         "name": self.symbols.get(vaddr, "vtable@0x%x" % vaddr),
                         "vaddr": vaddr,
                         "addr_point": addr_point,
+                        "addr_points": aps,
                         "size": (j - i),
                         "typeinfo": ti,
                         "entries": entries,
                         "section": name,
+                        "source": "scan",
                     })
                     i = j  # 이 테이블 건너뜀
                 else:

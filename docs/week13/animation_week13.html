@@ -1,0 +1,258 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>VTint 13주차 수정</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Source+Serif+4:opsz,wght@8..60,600&family=Inter:wght@400;600;700&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: a technical explainer for a security course team
+   IDEA a debugger trace: one virtual call stepped through memory, before and after the fix
+   PICTURE a memory stage with boxes (code, trampoline, check, vtsec, .rodata, heap, lib) and a token walking the call path
+   COLOUR white, ink #121212, red #e3120b for failure, slate #2e6f8e for the fixed path, panel #e3ecf0; night #10191e
+   TYPE Source Serif 4 600 display + Inter text, JetBrains Mono for instructions
+   LAYOUT finding + test bars on top; stage left, step list right; stacks under 760px */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#10191e);--ink:light-dark(#121212,#e8eef1);--mute:light-dark(#5a6670,#93a4ae);--panel:light-dark(#e3ecf0,#1a2a33);--line:light-dark(#c9d6dd,#2c3f4a);--red:light-dark(#e3120b,#ff5a4e);--redbg:light-dark(#fde7e6,#3a1714);--slate:light-dark(#2e6f8e,#6fb3d4);--slatebg:light-dark(#dcebf2,#16313e);--ro:light-dark(#f4ecd3,#3a3420)}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(22px,3.5vw,48px) max(4vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+h1{font:600 clamp(30px,4vw,46px)/1.05 "Source Serif 4",Georgia,serif;letter-spacing:-.02em;margin:0 0 10px;text-wrap:balance}
+h2{font:600 26px/1.15 "Source Serif 4",Georgia,serif;margin:0 0 6px;letter-spacing:-.01em}
+.lede{max-width:68ch;margin:0;color:var(--mute)}
+.tab{display:inline-block;background:var(--red);color:#fff;font-weight:700;font-size:13px;padding:3px 10px;border-radius:3px;margin-bottom:12px}
+.top{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:clamp(20px,3vw,44px);align-items:end}
+.bars{display:grid;gap:9px}
+.bar{display:grid;grid-template-columns:9.5em minmax(0,1fr) 5.2em;gap:10px;align-items:center;font-size:14px}
+.track{position:relative;height:22px;background:var(--panel);border-radius:3px;overflow:hidden}
+.track i{position:absolute;inset:0 auto 0 0;display:block}
+.track .b{background:color-mix(in srgb,var(--red) 70%,transparent)}
+.track .a{background:var(--slate);height:8px;top:auto;bottom:0}
+.bar b{font-variant-numeric:tabular-nums;white-space:nowrap;text-align:right}
+.key{display:flex;gap:16px;flex-wrap:wrap;font-size:13px;color:var(--mute);margin-top:4px}
+.key span::before{content:"";display:inline-block;width:12px;height:12px;border-radius:2px;margin-right:6px;vertical-align:-2px;background:var(--c)}
+.scenes{display:flex;gap:8px;overflow-x:auto;padding:4px 0 10px;scrollbar-width:thin}
+.scenes button{flex:none}
+button{font:600 14px Inter,sans-serif;min-height:44px;padding:0 14px;border-radius:6px;border:1px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer}
+button:hover{border-color:var(--ink)}
+button:focus-visible{outline:3px solid var(--slate);outline-offset:2px}
+button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.stagewrap{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(0,1fr);gap:24px;margin-top:8px}
+.stage{position:relative;height:430px;background:var(--panel);border-radius:8px;overflow:hidden}
+.stage svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.node{position:absolute;transform:translate(-50%,-50%);width:27%;padding:9px 10px;border-radius:6px;background:var(--bg);border:1.5px solid var(--line);font-size:14px;line-height:1.3;transition:box-shadow .3s,border-color .3s,opacity .3s}
+.node b{display:block;font-weight:700}
+.node small{display:block;font-size:13px;color:var(--mute);margin-top:2px}
+.node.k-safe{background:var(--slatebg);border-color:var(--slate)}
+.node.k-rw{background:var(--redbg);border-color:color-mix(in srgb,var(--red) 55%,var(--line))}
+.node.k-ro{background:var(--ro)}
+.node.k-lib{border-style:dashed}
+.node.k-check{border-color:var(--slate);border-width:2px}
+.node.k-tramp{background:var(--slatebg)}
+.node.k-bad{background:var(--redbg);border-color:var(--red)}
+.node.on{box-shadow:0 0 0 3px var(--ink)}
+.node.dim{opacity:.55}
+.token{position:absolute;left:0;top:0;width:22px;height:22px;margin:-11px 0 0 -11px;border-radius:50%;background:var(--ink);border:3px solid var(--bg);box-shadow:0 2px 6px rgba(0,0,0,.25);transition:transform .7s cubic-bezier(.5,0,.3,1);z-index:3}
+.token.bad{background:var(--red)}
+.token.good{background:var(--slate)}
+.side{display:flex;flex-direction:column;gap:12px}
+.meta{font-size:14px;color:var(--mute)}
+.meta code{font:500 13px "JetBrains Mono",monospace;color:var(--ink);background:var(--panel);padding:1px 5px;border-radius:3px;overflow-wrap:anywhere}
+.modes{display:flex;gap:8px;flex-wrap:wrap}
+ol.steps{margin:0;padding-left:1.4em;display:grid;gap:6px;font-size:15px}
+ol.steps li{color:var(--mute);transition:color .3s}
+ol.steps li.now{color:var(--ink);font-weight:600}
+ol.steps li.done{color:var(--ink)}
+.result{padding:12px 14px;border-radius:6px;font-weight:700;border-left:5px solid var(--c);background:color-mix(in srgb,var(--c) 12%,var(--bg));opacity:0;transition:opacity .4s}
+.result.show{opacity:1}
+.why{font-size:15px;margin:0}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{text-align:left;padding:9px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-weight:700}
+td.bad{color:var(--red);font-weight:600}
+td.good{color:var(--slate);font-weight:600}
+.scroll{overflow-x:auto}
+.note{font-size:13px;color:var(--mute)}
+@media(max-width:760px){.top,.stagewrap{grid-template-columns:minmax(0,1fr)}.stage{height:470px}.node{width:31%;padding:7px;font-size:13px}.node small{font-size:12px}}
+@media(max-width:600px){.bar{grid-template-columns:7em minmax(0,1fr) 4.6em;font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:8px}.stack td{display:flex;justify-content:space-between;gap:12px;border:0;padding:3px 0}.stack td::before{content:attr(data-l);color:var(--mute);font-weight:400}}
+@media(prefers-reduced-motion:reduce){.token,.node,.result{transition:none}}
+</style>
+</head>
+<body>
+<section class="band"><div class="wrap top">
+  <div>
+    <span class="tab">3팀 VTint · 13주차</span>
+    <h1>반례 14건을 고쳐 실패 20개가 0개가 됐다</h1>
+    <p class="lede">99개 테스트를 같은 입력으로 수정 전·후에 돌린 결과입니다. 아래 장면을 고르면 가상 호출 하나가 메모리를 어떻게 지나가는지, 수정 전과 후를 나란히 재생합니다.</p>
+  </div>
+  <div>
+    <div class="bars" id="bars"></div>
+    <div class="key"><span style="--c:color-mix(in srgb,var(--red) 70%,transparent)">수정 전 통과</span><span style="--c:var(--slate)">수정 후 통과</span></div>
+  </div>
+</div></section>
+
+<section class="band" style="padding-top:0"><div class="wrap">
+  <div class="scenes" id="scenes" role="tablist" aria-label="장면"></div>
+  <div class="stagewrap">
+    <div class="stage" id="stage"><svg id="lines" aria-hidden="true"></svg><div class="token" id="token"></div></div>
+    <div class="side">
+      <div>
+        <h2 id="sTitle"></h2>
+        <div class="meta" id="sMeta"></div>
+      </div>
+      <p class="why" id="sWhy"></p>
+      <div class="modes">
+        <button id="mB" aria-pressed="true"></button>
+        <button id="mA" aria-pressed="false"></button>
+        <button id="replay">다시 재생</button>
+      </div>
+      <ol class="steps" id="steps"></ol>
+      <div class="result" id="result"></div>
+    </div>
+  </div>
+  <p class="note">←, → 키로 장면을 넘길 수 있습니다. 결과는 Docker(Ubuntu 22.04, g++ 11.4) 실행 기록 <code>docs/results/week13</code>, <code>week13_after</code> 기준.</p>
+</div></section>
+
+<section class="band" style="padding-top:0"><div class="wrap">
+  <h2>장면별 한눈에 보기</h2>
+  <div class="scroll"><table class="stack" id="sum"><thead><tr><th>장면</th><th>대표 테스트</th><th>수정 전</th><th>수정 후</th><th>고친 곳</th></tr></thead><tbody></tbody></table></div>
+</div></section>
+
+<script>
+{
+const BARS=[
+  ["정상 입력 N",12,19,19],["계측 범위 K",5,11,11],["원논문 한계 L",2,2,2],["12주차 실패분",0,4,4],["빌드 옵션 B",0,3,3,"거부"],["전체",79,96,99]
+];
+const S=[
+ {id:"fixed",tag:"고정 사례",title:"공격 자체는 그대로 막힌다",tests:"victim·tc1~3 inject",file:"변경 없음",
+  why:"11주차 고정 사례 3종은 입력·기대값을 바꾸지 않았다. 이 장면만 버튼이 '보호 전/후'다.",labels:["보호 전","보호 후"],
+  nodes:{att:["공격","vptr 를 힙 주소로 덮음","code",16,50],heap:["힙 가짜 vtable","rw-p","rw",52,24],fn:["공격자 함수","HIJACKED","bad",52,78],chk:["VTint 검사","READONLY · ID","check",86,50]},
+  b:{steps:[["att","UAF·오버플로로 vptr 를 가짜 vtable 로 바꿈"],["heap","가상 호출이 가짜 vtable 의 칸을 읽음"],["fn","공격자 함수가 실행됨"]],res:["bad","제어 흐름 탈취 (종료 66)"],sum:"HIJACKED /66"},
+  a:{nodes:{fn:["공격자 함수","실행되지 않음","code"]},steps:[["att","같은 공격"],["heap","vptr 가 가리키는 곳은 쓰기 가능한 힙"],["chk","READONLY 검사에서 차단"]],res:["good","탐지·차단 (종료 99)"],sum:"READONLY /99"}},
+ {id:"r6",tag:"R6 + R7",title:"slot 1 이상 호출에도 검사가 붙는다",tests:"K_heap_slot1/3, wide20, vdtor, args",file:"bitcover.py",
+  why:"g++ -O0 은 두 번째 이후 가상 함수를 부를 때 add rax,8×k 를 끼워 넣는다. 예전 패턴 매칭은 이 형태와 인자가 많은 호출을 못 알아봤다.",
+  nodes:{call:["p->f1()","mov rax,[rax] · add rax,8","code",17,72],obj:["객체의 vptr","공격자가 바꾼 사본","rw",17,22],tr:["트램펄린 + 검사","","tramp",50,72],vt:["힙의 사본 vtable","rw-p","rw",83,22],fn:["사본 속 함수","그대로 실행","bad",83,72]},
+  b:{nodes:{tr:["(검사 없음)","패턴 불일치로 건너뜀","code"]},steps:[["call","slot 1 호출. vptr 와 슬롯 사이에 add 가 있음"],["obj","vptr 를 읽음"],["vt","검사 없이 바로 슬롯을 읽음"],["fn","가짜 테이블의 함수가 실행"]],res:["bad","미탐 — 그대로 실행 (종료 0)"],sum:"미탐 6건"},
+  a:{nodes:{fn:["사본 속 함수","실행되지 않음","code"]},steps:[["call","add 를 허용하고 역추적을 10 → 64개 명령으로"],["obj","vptr 를 읽음"],["tr","트램펄린으로 우회해 검사 호출"],["vt","검사: 이 vtable 은 쓰기 가능한 힙"]],res:["good","READONLY 탐지 (종료 99)"],sum:"READONLY /99"}},
+ {id:"r3",tag:"R3",title:"트램펄린이 레지스터를 지킨다",tests:"N_vdtor, N_args",file:"vrewriter.py",
+  why:"delete p 는 rax 에 this 를 둔 채 rdx 로 vtable 을 읽는다. 검사 함수(C 코드)는 rax 등 9개 레지스터를 자유롭게 쓴다.",
+  nodes:{call:["delete p","rax = this","code",15,50],tr:["트램펄린","","tramp",42,20],chk:["__vtint_check","C 함수","check",76,20],reg:["rax 레지스터","","code",42,80],dtor:["소멸자 호출","this 를 사용","code",80,72]},
+  b:{nodes:{tr:["트램펄린","base 레지스터만 저장","tramp"],reg:["rax 레지스터","this → 쓰레기 값","bad"],dtor:["소멸자 호출","망가진 this","bad"]},steps:[["call","rdx=vtable, rax=this"],["tr","rdx 만 저장"],["chk","검사 함수가 rax 를 덮어씀"],["reg","this 가 사라짐"],["dtor","엉뚱한 주소로 소멸자 실행"]],res:["bad","크래시 SIGSEGV"],sum:"크래시 (R6 만 고칠 때)"},
+  a:{nodes:{tr:["트램펄린","플래그 + 9개 저장, 16B 정렬","tramp"],reg:["rax 레지스터","저장 → 복원","safe"]},steps:[["call","rdx=vtable, rax=this"],["tr","pushfq, rax·rcx·rdx·rsi·rdi·r8~r11 저장"],["chk","검사 통과"],["reg","모두 원래 값으로 복원"],["dtor","올바른 this 로 실행"]],res:["good","정상 DERIVED DTOR (종료 0)"],sum:"정상 /0"}},
+ {id:"r4",tag:"R4",title:"다중 상속의 2·3차 vptr 도 옮긴다",tests:"N_m3_pb, N_m3_pc, N_vd_vr, E2",file:"elfparser.py · vrewriter.py",
+  why:"M3 는 부모가 셋이라 vtable 그룹 하나에 주소점이 3개 있다. 예전 파서는 첫 번째만 후보로 잡았다.",
+  nodes:{obj:["M3 객체","vptr 3개","code",15,50],p1:["PA 부분","","safe",52,17],p2:["PB 부분","","safe",52,50],p3:["PC 부분","","safe",52,83],chk:["ID 검사","페이지 선두 8B","check",86,50]},
+  b:{nodes:{p1:["PA 부분","vtsec 로 이전됨","safe"],p2:["PB 부분",".rodata 에 그대로","ro"],p3:["PC 부분",".rodata 에 그대로","ro"]},steps:[["obj","PB* b = make_m3(); b->pb()"],["p2","생성자가 원래 .rodata 주소를 기록"],["chk","ID 가 없는 페이지"]],res:["bad","오탐 — 정상 프로그램 차단 (99)"],sum:"ID 오탐 /99"},
+  a:{nodes:{p1:["PA 부분","vtsec","safe"],p2:["PB 부분","vtsec","safe"],p3:["PC 부분","vtsec","safe"]},steps:[["obj","같은 호출"],["p2","그룹 136B 를 통째로 옮기고 주소점 3개 모두 패치"],["chk","vtsec 안, ID 일치"]],res:["good","정상 M3 PB b=2 (종료 0)"],sum:"정상 /0"}},
+ {id:"r1",tag:"R1",title:"가상 상속 vtable 을 앞칸까지 복사한다",tests:"N_vd_vb",file:"elfparser.py · bitcover.py",
+  why:"가상 상속 vtable 은 offset-to-top 앞에 vbase offset 칸이 있다. VD→VB 변환이 이 값을 읽는다.",
+  nodes:{obj:["VD 객체","VB* b = make_vd()","code",15,50],grp:["_ZTV2VD 복사본","","safe",50,20],cv:["VD → VB 변환","vptr[-24] 를 더함","code",50,80],call:["b->vb()","","code",85,50]},
+  b:{nodes:{grp:["_ZTV2VD 복사본","맨 앞 8바이트 잘림","bad"],call:["b->vb()","엉뚱한 포인터","bad"]},steps:[["obj","가상 기반 포인터로 호출"],["grp","offset-to-top=0 인 곳부터만 복사"],["cv","그 자리에 앞 테이블 값이 와서 오프셋이 틀림"],["call","잘못된 주소에서 vptr 를 읽음"]],res:["bad","크래시 SIGSEGV"],sum:"크래시"},
+  a:{nodes:{grp:["_ZTV2VD 복사본","심볼 크기 168B 통째","safe"]},steps:[["obj","같은 호출"],["grp","그룹 전체 복사, VTT 7칸도 새 주소로"],["cv","vbase offset 0x10 이 맞게 읽힘"],["call","VD VB v=7"]],res:["good","정상 실행 (종료 0)"],sum:"정상 /0"}},
+ {id:"r5",tag:"R5",title:"vtsec 페이지마다 ID 를 쓴다",tests:"E5_first, E5_all",file:"vrewriter.py",
+  why:"검사는 vfptr 가 속한 4KB 페이지의 첫 8바이트를 본다. vtable 201개면 vtsec 이 5쪽이 된다.",
+  nodes:{q0:["vtsec 1쪽","ID 있음","safe",17,24],q1:["2쪽","","safe",50,24],q2:["3쪽","Big<0> 의 vtable","safe",83,24],call:["Big<0>::f0()","","code",22,76],chk:["ID 검사","3쪽 선두 8B","check",70,76]},
+  b:{nodes:{q1:["2쪽","ID 없음","ro"],q2:["3쪽","ID 없음","ro"]},steps:[["call","vtable 201개, vtsec 20KB"],["q2","이 vtable 은 3쪽에 있음"],["chk","3쪽 선두는 다른 vtable 의 일부"]],res:["bad","오탐 (종료 99)"],sum:"ID 오탐 /99"},
+  a:{nodes:{q1:["2쪽","ID 있음","safe"],q2:["3쪽","ID 있음","safe"]},steps:[["call","같은 프로그램"],["q2","페이지를 넘길 때마다 선두에 ID, 테이블은 경계에 안 걸치게"],["chk","5쪽 모두 같은 ID"]],res:["good","정상 SUM 19900 (종료 0)"],sum:"정상 /0"}},
+ {id:"r8",tag:"R8",title:"데이터 속 vtable 주소도 바꾼다",tests:"N_static",file:"bitcover.py · vrewriter.py",
+  why:"상수로 초기화되는 전역 객체는 실행 중 생성자가 돌지 않고, vptr 가 .data 에 미리 기록돼 있다.",
+  nodes:{data:[".data 전역 객체","g_static_derived","code",17,40],ro:[".rodata 원본","옛 vtable","ro",54,18],vs:["vtsec 새 vtable","ID 있음","safe",54,64],chk:["ID 검사","","check",87,40]},
+  b:{steps:[["data","vptr = 0x405638 (원본 주소)"],["ro","코드 immediate 만 패치해서 그대로"],["chk","ID 없음"]],res:["bad","오탐 (종료 99)"],sum:"ID 오탐 /99"},
+  a:{steps:[["data","8바이트 칸 값이 주소점과 같으면 패치"],["vs","vptr = 0x500478"],["chk","ID 일치"]],res:["good","정상 DERIVED F0 (종료 0)"],sum:"정상 /0"}},
+ {id:"r2",tag:"R2 + R9 + R10",title:"검사 루틴이 작고 빨라졌다",tests:"N_small_stack, N_fd_exhausted, C14",file:"vtint_check.c",
+  why:"예전 검사는 호출마다 스택 64KB 버퍼에 /proc/self/maps 를 읽었다. 작은 스택, fd 고갈, 64KB 넘는 maps 에서 깨졌다.",
+  nodes:{thr:["64KB 스택 스레드","N_small_stack","code",16,22],fd:["fd 고갈 상태","N_fd_exhausted","code",16,78],chk:["검사 루틴","","check",50,50],maps:["/proc/self/maps","open · read","ro",84,22],vs:["vtsec 범위인가?","빠른 경로","safe",84,78]},
+  b:{nodes:{chk:["검사 루틴","버퍼 64KB, 매번 maps","bad"]},steps:[["thr","스택이 64KB 뿐인 스레드"],["chk","검사 한 번에 스택 64KB → 넘침"],["fd","fd 가 바닥난 경우"],["maps","open 실패 → 매핑 못 찾음"]],res:["bad","크래시 / READONLY 오탐"],sum:"크래시 · 오탐"},
+  a:{nodes:{chk:["검사 루틴","512B 반복 읽기","check"]},steps:[["thr","같은 스레드"],["chk","스택 1KB 미만"],["vs","vtsec 안이면 maps 를 안 읽고 ID 만"],["fd","fd 가 없어도 정상 호출 통과"]],res:["good","정상 · 호출당 약 15ns"],sum:"정상 /0"}},
+ {id:"r11",tag:"R11",title:"라이브러리 vtable 은 페일세이프로 통과",tests:"N_lib_object",file:"vtint_check.c",
+  why:"R6 으로 e.what() 에도 검사가 붙자, ID 가 없는 libstdc++ vtable 이 걸렸다. 원논문 V-F 의 규칙을 넣었다.",
+  nodes:{call:["e.what()","libstdc++ 예외 객체","code",15,50],lib:["libstdc++.so vtable","r--p, 다른 파일","lib",50,20],anon:["익명 r--p 가짜","K_ro 공격","ro",50,80],chk:["ID 검사","","check",85,50]},
+  b:{steps:[["call","slot 2 호출에도 검사"],["lib","보호 안 된 모듈이라 ID 없음"],["chk","ID 불일치 → 차단"]],res:["bad","오탐 (종료 99)"],sum:"ID 오탐 /99"},
+  a:{steps:[["call","같은 호출"],["lib","maps 의 dev·inode 로 다른 파일임을 확인"],["chk","읽기 전용이니 ID 면제"],["anon","익명 매핑 가짜 vtable 은 계속 ID 로 탐지"]],res:["good","정상 LIB WHAT · 공격은 계속 탐지"],sum:"정상 /0"}},
+ {id:"r12",tag:"R12",title:"못 지키는 입력은 거부한다",tests:"B1_O1, B2_O2, B3_pie_build",file:"bitcover.py · vrewriter.py",
+  why:"-O1/-O2 의 가상 호출은 call [rax+8] 형태이고 PIE 는 주소가 실행 때 바뀐다. 둘 다 지원 범위 밖이다. 거부는 '보호'가 아니다: 이 입력들은 여전히 보호되지 않는다(지원 범위 밖).",
+  nodes:{bin:["-O2 · PIE 빌드","","code",15,50],bc:["BitCover","call [rax+8] 32개","check",47,50],out:["결과 바이너리","","rw",82,22],no:["거부","종료 코드 3","safe",82,78]},
+  b:{nodes:{out:["결과 바이너리","검사 0개 · PIE 는 크래시","bad"]},steps:[["bin","지원하지 않는 입력"],["bc","아는 패턴이 없어 계측 0개"],["out","그래도 '성공'으로 출력"]],res:["bad","보호 없음 / 깨진 결과"],sum:"조용히 실패"},
+  a:{steps:[["bin","같은 입력"],["bc","계측 못 하는 호출을 따로 셈"],["no","이유를 출력하고 거부"]],res:["good","거부 → 테스트 skip(허용) · 보호는 여전히 안 됨"],sum:"거부 /3 (보호 안 됨)"}}
+];
+
+const $=id=>document.getElementById(id);
+const stage=$("stage"),lines=$("lines"),token=$("token");
+let cur=0,mode="b",step=-1,timer=null,nodeEls={};
+const reduce=matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+$("bars").innerHTML=BARS.map(([n,b,a,t,x])=>`<div class="bar"><span>${n}</span><div class="track"><i class="b" style="width:${b/t*100}%"></i><i class="a" style="width:${a/t*100}%"></i></div><b>${b} → ${a}${x?" "+x:""}</b></div>`).join("");
+$("scenes").innerHTML=S.map((s,i)=>`<button role="tab" data-i="${i}" aria-pressed="false">${s.tag}</button>`).join("");
+document.querySelector("#sum tbody").innerHTML=S.map(s=>`<tr><td data-l="장면">${s.tag}</td><td data-l="대표 테스트">${s.tests}</td><td data-l="수정 전" class="${s.id==="fixed"?"":"bad"}">${s.b.sum}</td><td data-l="수정 후" class="good">${s.a.sum}</td><td data-l="고친 곳">${s.file}</td></tr>`).join("");
+
+function nodeDef(s,k){const base=s.nodes[k],o=(s[mode].nodes||{})[k];const d=o?[o[0],o[1],o[2],base[3],base[4]]:base;return d}
+function build(){
+  const s=S[cur];
+  for(const el of Object.values(nodeEls)) el.remove();
+  nodeEls={};
+  for(const k of Object.keys(s.nodes)){
+    const [t,sub,kind,x,y]=nodeDef(s,k);
+    const el=document.createElement("div");
+    el.className="node k-"+kind;
+    el.style.left=x+"%";el.style.top=y+"%";
+    const b=document.createElement("b");b.textContent=t;el.appendChild(b);
+    if(sub){const sm=document.createElement("small");sm.textContent=sub;el.appendChild(sm)}
+    stage.appendChild(el);nodeEls[k]=el;
+  }
+  $("sTitle").textContent=s.title;
+  $("sMeta").innerHTML=`대표 테스트 <code>${s.tests}</code> · 고친 곳 <code>${s.file}</code>`;
+  $("sWhy").textContent=s.why;
+  const L=s.labels||["수정 전","수정 후"];
+  $("mB").textContent=L[0];$("mA").textContent=L[1];
+  $("mB").setAttribute("aria-pressed",mode==="b");$("mA").setAttribute("aria-pressed",mode==="a");
+  document.querySelectorAll("#scenes button").forEach((b,i)=>b.setAttribute("aria-pressed",i===cur));
+  const seq=s[mode].steps;
+  $("steps").innerHTML=seq.map(([,c])=>`<li></li>`).join("");
+  [...$("steps").children].forEach((li,i)=>li.textContent=seq[i][1]);
+  const r=$("result");r.textContent=s[mode].res[1];r.style.setProperty("--c",s[mode].res[0]==="bad"?"var(--red)":"var(--slate)");
+}
+function center(k){const el=nodeEls[k];return{x:el.offsetLeft,y:el.offsetTop,w:el.offsetWidth/2,h:el.offsetHeight/2}}
+function edge(a,b){const dx=a.x-b.x,dy=a.y-b.y;const t=Math.min(b.w/Math.max(Math.abs(dx),.01),b.h/Math.max(Math.abs(dy),.01),1);return{x:b.x+dx*t,y:b.y+dy*t}}
+function render(){
+  const s=S[cur],seq=s[mode].steps;
+  Object.values(nodeEls).forEach(el=>el.classList.remove("on","dim"));
+  const seen=new Set(seq.slice(0,step+1).map(q=>q[0]));
+  for(const [k,el] of Object.entries(nodeEls)){if(step>=0&&!seen.has(k))el.classList.add("dim")}
+  if(step>=0) nodeEls[seq[step][0]].classList.add("on");
+  let p="";
+  for(let i=1;i<=step;i++){const a=center(seq[i-1][0]),b=center(seq[i][0]);const e1=edge(b,a),e2=edge(a,b);p+=`<line x1="${e1.x}" y1="${e1.y}" x2="${e2.x}" y2="${e2.y}" stroke="currentColor" stroke-width="2.5" marker-end="url(#ah)"/>`}
+  lines.innerHTML=`<defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker></defs>`+p;
+  lines.style.color=getComputedStyle(document.body).color;
+  const k=seq[Math.max(step,0)][0],c=center(k);
+  token.style.transform=`translate(${c.x-c.w}px,${c.y-c.h}px)`;   // 박스 왼쪽 위 모서리 (글자를 가리지 않게)
+  const end=step===seq.length-1;
+  token.className="token"+(end?(s[mode].res[0]==="bad"?" bad":" good"):"");
+  [...$("steps").children].forEach((li,i)=>li.className=i<step?"done":i===step?"now":"");
+  $("result").classList.toggle("show",end);
+}
+function play(){
+  clearTimeout(timer);step=0;
+  const seq=S[cur][mode].steps;
+  if(reduce){step=seq.length-1;render();return}
+  render();
+  const tick=()=>{if(step<seq.length-1){step++;render();timer=setTimeout(tick,1500)}};
+  timer=setTimeout(tick,1300);
+}
+function go(i,m){cur=(i+S.length)%S.length;if(m)mode=m;build();play()}
+
+$("scenes").addEventListener("click",e=>{const b=e.target.closest("button");if(b)go(+b.dataset.i,"b")});
+$("mB").addEventListener("click",()=>go(cur,"b"));
+$("mA").addEventListener("click",()=>go(cur,"a"));
+$("replay").addEventListener("click",()=>go(cur));
+document.addEventListener("keydown",e=>{if(e.target.closest&&e.target.closest("input,textarea"))return;if(e.key==="ArrowRight")go(cur+1,"b");if(e.key==="ArrowLeft")go(cur-1,"b")});
+const ro=new ResizeObserver(()=>{if(step>=0)render()});ro.observe(stage);
+const mo=new MutationObserver(()=>render());mo.observe(document.documentElement,{attributes:true,attributeFilter:["data-theme"]});
+go(1,"b");
+}
+</script>
+</body>
+</html>

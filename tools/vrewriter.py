@@ -55,16 +55,23 @@ def _movabs_rax(imm):
 CALL_RAX = b"\xff\xd0"
 
 
-def build_check_blob(idval, runtime_dir):
-    """vtint_check.c 를 ID 박아 컴파일→링크→objcopy. (blob bytes, entry_va) 반환."""
+def build_check_blob(idval, runtime_dir, vtsec_range=None):
+    """vtint_check.c 를 ID 박아 컴파일→링크→objcopy. (blob bytes, entry_va) 반환.
+
+    vtsec_range=(start, end) 를 주면 검사 루틴의 빠른 경로(13주차 R10)가 켜진다."""
     with tempfile.TemporaryDirectory() as td:
         obj = os.path.join(td, "check.o")
         elf = os.path.join(td, "check.elf")
         binf = os.path.join(td, "check.bin")
         src = os.path.join(runtime_dir, "vtint_check.c")
         ld  = os.path.join(runtime_dir, "check.ld")
+        rng = []
+        if vtsec_range:
+            rng = ["-DVTSEC_START=0x%xUL" % vtsec_range[0], "-DVTSEC_END=0x%xUL" % vtsec_range[1]]
+        if os.environ.get("VTINT_FAILSAFE", "1") == "0":   # 비교 실험용(13주차 R11 수정 전·후)
+            rng.append("-DVTINT_NO_FAILSAFE")
         subprocess.check_call([
-            "gcc", "-DVTINT_ID=0x%016x" % idval,
+            "gcc", "-DVTINT_ID=0x%016xUL" % idval, *rng,
             "-ffreestanding", "-fno-pic", "-fno-pie", "-fno-stack-protector",
             "-fcf-protection=none", "-fno-asynchronous-unwind-tables",
             "-fno-builtin", "-fno-tree-loop-distribute-patterns",
@@ -85,18 +92,46 @@ def build_check_blob(idval, runtime_dir):
         return blob, entry
 
 
+LEA_RSP_SUB128 = b"\x48\x8d\x64\x24\x80"              # lea rsp, [rsp-128]  (red zone 보호, 플래그 불변)
+LEA_RSP_ADD128 = b"\x48\x8d\xa4\x24\x80\x00\x00\x00"  # lea rsp, [rsp+128]
+PUSHFQ, POPFQ = b"\x9c", b"\x9d"
+PUSH_RBP, POP_RBP = b"\x55", b"\x5d"
+MOV_RBP_RSP = b"\x48\x89\xe5"
+MOV_RSP_RBP = b"\x48\x89\xec"
+AND_RSP_M16 = b"\x48\x83\xe4\xf0"                     # and rsp, -16
+# System V 호출 규약에서 호출된 함수가 덮어써도 되는(caller-saved) 레지스터
+CALLER_SAVED = ["rax", "rcx", "rdx", "rsi", "rdi", "r8", "r9", "r10", "r11"]
+
+
 def build_trampoline(base_reg, base_bytes, slot_bytes, check_va, resume_va, tramp_va):
+    """[13주차 R3] 검사 호출 전후로 caller-saved 레지스터 9개 + 플래그를 모두 보존한다.
+
+    12주차 트램펄린은 base 레지스터만 저장했다. 그런데 `movabs rax,&check; call rax` 와 C 함수
+    __vtint_check 는 rax·rcx·rdx·rsi·rdi·r8~r11 을 덮어쓴다. slot 0 + base=rax 인 예제에서는
+    우연히 문제가 없었지만, `delete p`(base=rdx, rax=this) 처럼 윈도우 밖에서 계산해 둔 레지스터를
+    호출 뒤에 다시 쓰는 지점에서는 this 가 망가져 크래시한다.
+    스택 정렬은 rbp 에 원래 rsp 를 두고 `and rsp,-16` 으로 맞춘다(호출 지점의 정렬 상태와 무관).
+    """
     i = REG[base_reg]
     t = bytearray()
-    t += base_bytes                 # rBASE = [..]
-    t += _push(i)                   # save base
-    t += _push(i)                   # pad (16-align)
-    t += _mov_rdi_from(i)           # rdi = base
+    t += base_bytes                 # rBASE = [..]   (원래 base load)
+    t += LEA_RSP_SUB128             # red zone 건너뜀
+    t += PUSHFQ                     # 플래그 보존
+    for r in CALLER_SAVED:
+        t += _push(REG[r])
+    t += PUSH_RBP
+    t += _mov_rdi_from(i)           # rdi = base  (rbp 를 바꾸기 전에)
+    t += MOV_RBP_RSP
+    t += AND_RSP_M16                # 16바이트 정렬
     t += _movabs_rax(check_va)      # movabs rax, &check
-    t += CALL_RAX                   # call rax
-    t += _pop(i)                    # discard pad
-    t += _pop(i)                    # restore base
-    t += slot_bytes                 # rSLOT = [base+disp]
+    t += CALL_RAX                   # call rax   (탐지 시 내부에서 exit(99))
+    t += MOV_RSP_RBP
+    t += POP_RBP
+    for r in reversed(CALLER_SAVED):
+        t += _pop(REG[r])
+    t += POPFQ
+    t += LEA_RSP_ADD128
+    t += slot_bytes                 # [add rBASE, k*8;] rSLOT = [base+disp]
     jmp_from = tramp_va + len(t)
     rel = resume_va - (jmp_from + 5)
     t += b"\xe9" + struct.pack("<i", rel)   # jmp resume
@@ -117,13 +152,36 @@ def _seg(va, content, execflag):
     return s
 
 
+class UnsupportedInput(Exception):
+    """[13주차 R12] 보호할 수 없는 입력. 깨진 바이너리를 '성공'으로 내보내지 않고 거부한다."""
+
+
+def check_supported(p, cov, allow_partial=False):
+    """지원 범위(x86-64, -no-pie, g++ -O0 가상 호출 패턴) 밖이면 UnsupportedInput."""
+    if p.is_pie:
+        raise UnsupportedInput(
+            "PIE(ET_DYN) 입력은 지원하지 않음: vtable 주소가 실행 시 재배치되어 "
+            "immediate 패치·고정 VA vtsec 이 성립하지 않는다. -no-pie -fno-pie 로 다시 빌드할 것")
+    uns = cov.get("unsupported_calls", [])
+    if uns and not allow_partial:
+        ex = ", ".join("0x%x %s" % (u["vaddr"], u["text"]) for u in uns[:3])
+        raise UnsupportedInput(
+            "계측할 수 없는 메모리 간접 호출 %d개 (예: %s). -O1 이상 최적화 빌드로 보임 → "
+            "보호가 불완전하므로 거부 (-O0 로 다시 빌드하거나 --allow-partial)" % (len(uns), ex))
+    confirmed = [v for v in cov["vtables"] if v.get("confirmed")]
+    if confirmed and not cov["vcall_sites"] and not allow_partial:
+        raise UnsupportedInput(
+            "확정 vtable %d개가 있는데 계측 가능한 가상 호출이 0개 → 보호 효과 없음, 거부" % len(confirmed))
+
+
 class VRewriter:
-    def __init__(self, in_path, cov, runtime_dir):
+    def __init__(self, in_path, cov, runtime_dir, allow_partial=False):
         self.in_path = in_path
         self.cov = cov
         self.runtime_dir = runtime_dir
         self.p = ELFParser(in_path)
         self.log = []
+        check_supported(self.p, cov, allow_partial)
 
     def _orig_bytes(self, vaddr, size):
         for (name, a, sz, flags, data) in self.p.sections:
@@ -135,26 +193,43 @@ class VRewriter:
     def rewrite(self, out_path, fixed_id=None):
         idval = fixed_id if fixed_id is not None else random.getrandbits(64)
 
-        # ---- 1. vtsec (읽기전용): ID + 이전된 vtable ----
+        # ---- 1. vtsec (읽기전용): 페이지마다 ID + 이전된 vtable 그룹 ----
+        # [13주차 R5] 검사는 vfptr 이 속한 4KB 페이지 선두 8바이트를 ID 로 본다.
+        #   12주차는 ID 를 vtsec 맨 앞에 한 번만 써서, vtsec 이 4KB 를 넘으면 둘째 페이지부터 오탐.
+        #   원논문처럼 페이지마다 선두에 ID 를 쓰고, 그룹이 페이지 경계에 걸치지 않게 다음 페이지로 민다.
+        PAGE = 0x1000
         vtsec = bytearray()
-        vtsec += struct.pack("<Q", idval)                 # 페이지 선두 ID
+        vtsec += struct.pack("<Q", idval)                 # 첫 페이지 선두 ID
         newpoint = {}                                     # old addr_point -> new addr_point
         moved = []
         for v in self.cov["vtables"]:
             if not v.get("confirmed"):
                 continue
+            size = v["size"]
             off = len(vtsec)
+            if off // PAGE != (off + size - 1) // PAGE:   # 이 그룹이 페이지 경계를 넘는다
+                if size > PAGE - 8:
+                    self.log.append("[warn] %s 크기 %dB > 페이지-8 → 2쪽 이후 주소점은 ID 검사 실패 가능"
+                                    % (v["name"], size))
+                vtsec += b"\x00" * ((-len(vtsec)) % PAGE)  # 다음 페이지로 패딩
+                vtsec += struct.pack("<Q", idval)          # 그 페이지 선두 ID
+                off = len(vtsec)
             new_vaddr = VTSEC_VA + off
-            vtsec += self._orig_bytes(v["vaddr"], v["size"])
-            delta = v["addr_point"] - v["vaddr"]          # 보통 16
-            newpoint[v["addr_point"]] = new_vaddr + delta
+            vtsec += self._orig_bytes(v["vaddr"], size)
+            # [13주차 R1·R4] 그룹 안의 모든 주소점을 새 주소로 매핑
+            aps = v.get("addr_points", [v["addr_point"]])
+            for ap in aps:
+                newpoint[ap] = new_vaddr + (ap - v["vaddr"])
             moved.append((v["name"], v["vaddr"], new_vaddr))
-            self.log.append("[move] %s 0x%x -> 0x%x (addr_point 0x%x -> 0x%x)"
-                            % (v["name"], v["vaddr"], new_vaddr,
-                               v["addr_point"], new_vaddr + delta))
+            self.log.append("[move] %s 0x%x -> 0x%x (%dB, addr_points %s)"
+                            % (v["name"], v["vaddr"], new_vaddr, size,
+                               ", ".join("0x%x->0x%x" % (ap, newpoint[ap]) for ap in aps)))
+        self.vtsec_end = VTSEC_VA + len(vtsec)
 
         # ---- 2. 검사 코드 블롭 + 트램펄린 ----
-        blob, entry_va = build_check_blob(idval, self.runtime_dir)
+        fast = os.environ.get("VTINT_FASTPATH", "1") != "0"   # 14주차 실험 변수(빠른 경로 켬/끔)
+        blob, entry_va = build_check_blob(idval, self.runtime_dir,
+                                          (VTSEC_VA, self.vtsec_end) if fast else None)
         check_va = entry_va
         self.log.append("[check] blob %dB, __vtint_check @ 0x%x" % (len(blob), check_va))
         code = bytearray(blob)
@@ -192,6 +267,15 @@ class VRewriter:
             vref_patches.append((r["vaddr"] + idx, struct.pack("<I", new & 0xffffffff)))
             self.log.append("[ref] @0x%x  0x%x -> 0x%x" % (r["vaddr"], r["imm"], new))
 
+        # ---- 3b. [13주차 R1·R8] 데이터 안의 vtable 주소(VTT, 상수 초기화된 전역 객체) 패치 ----
+        for d in self.cov.get("data_ref_sites", []):
+            new = newpoint.get(d["value"])
+            if new is None:
+                continue
+            vref_patches.append((d["vaddr"], struct.pack("<Q", new)))
+            self.log.append("[dref] %s@0x%x %s  0x%x -> 0x%x"
+                            % (d["section"], d["vaddr"], d["symbol"], d["value"], new))
+
         # ---- 4. LIEF 로 세그먼트 추가 + 패치 ----
         b = lief.parse(self.in_path)
         b.add(_seg(VTSEC_VA, bytes(vtsec), execflag=False))
@@ -209,23 +293,33 @@ class VRewriter:
             "moved_vtables": [{"name": n, "old": "0x%x" % o, "new": "0x%x" % nv} for (n, o, nv) in moved],
             "hooked_vcalls": len(self.cov["vcall_sites"]),
             "patched_refs": len(vref_patches),
+            "patched_data_refs": sum(1 for d in self.cov.get("data_ref_sites", [])
+                                     if d["value"] in newpoint),
+            "vtsec_size": len(vtsec),
         }
         return meta
 
 
-def run(in_path, out_path, runtime_dir, fixed_id=None):
+def run(in_path, out_path, runtime_dir, fixed_id=None, allow_partial=False):
     cov = bitcover_run(in_path)
-    rw = VRewriter(in_path, cov, runtime_dir)
+    rw = VRewriter(in_path, cov, runtime_dir, allow_partial=allow_partial)
     meta = rw.rewrite(out_path, fixed_id=fixed_id)
     return meta, rw.log
 
 
 if __name__ == "__main__":
-    if len(sys.argv) < 3:
-        print("usage: vrewriter.py <in_elf> <out_elf> [runtime_dir]", file=sys.stderr); sys.exit(2)
-    rtd = sys.argv[3] if len(sys.argv) > 3 else os.path.join(os.path.dirname(__file__), "..", "runtime")
-    meta, log = run(sys.argv[1], sys.argv[2], os.path.abspath(rtd))
+    args = [a for a in sys.argv[1:] if not a.startswith("--")]
+    allow_partial = "--allow-partial" in sys.argv
+    if len(args) < 2:
+        print("usage: vrewriter.py <in_elf> <out_elf> [runtime_dir] [--allow-partial]", file=sys.stderr)
+        sys.exit(2)
+    rtd = args[2] if len(args) > 2 else os.path.join(os.path.dirname(__file__), "..", "runtime")
+    try:
+        meta, log = run(args[0], args[1], os.path.abspath(rtd), allow_partial=allow_partial)
+    except UnsupportedInput as e:
+        print("[VRewriter] 거부: %s" % e, file=sys.stderr)
+        sys.exit(3)
     for l in log:
         print(l, file=sys.stderr)
     print(json.dumps(meta, indent=2, ensure_ascii=False))
-    print("\n[VRewriter] 보호 바이너리 생성: %s" % sys.argv[2], file=sys.stderr)
+    print("\n[VRewriter] 보호 바이너리 생성: %s" % args[1], file=sys.stderr)
