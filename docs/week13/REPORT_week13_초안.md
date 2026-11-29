@@ -1,7 +1,7 @@
 # 13주차 주간보고서 (초안) — 3팀 VTint: 검증 사례 확장과 반례 탐색
 
 > 이 파일은 PDF로 옮기기 전 초안이다. 표·수치는 모두 `docs/results/week13/`(수정 전)와 `docs/results/week13_after/`(수정 후) 원본에서 가져왔다.
-> 과정 상세: [`WORKLOG_구현.md`](WORKLOG_구현.md) · 반례 원본: [`COUNTEREXAMPLES.md`](COUNTEREXAMPLES.md) · 14주차 계획: [`EXPERIMENT_PLAN_week14.md`](EXPERIMENT_PLAN_week14.md)
+> 구조 설명: [`ARCHITECTURE_week13.md`](ARCHITECTURE_week13.md) · 과정 상세: [`WORKLOG_구현.md`](WORKLOG_구현.md) · 반례 원본: [`COUNTEREXAMPLES.md`](COUNTEREXAMPLES.md) · 14주차 계획: [`EXPERIMENT_PLAN_week14.md`](EXPERIMENT_PLAN_week14.md)
 
 ## 1. 요약
 

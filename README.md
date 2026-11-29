@@ -87,7 +87,7 @@ flowchart TD
 | ② BitCover | `tools/bitcover.py` | 디스어셈블, **가상 호출 지점**(`mov base,[this]→[add base,k*8]→mov slot,[base]→…→call slot`) 과 **vtable 참조**(생성자 immediate + VTT·전역 객체 등 데이터 칸) 식별. `-O1/-O2`의 `call [reg+disp]`·PIE 는 거부 | capstone |
 | ③ VRewriter | `tools/vrewriter.py` | 읽기전용 `vtsec` 생성·vtable 그룹 이전·**페이지마다 ID** 기록, 코드·데이터 참조 패치, 가상 호출에 **트램펄린 detour**(caller-saved 레지스터·플래그 보존)로 검사 삽입 | LIEF + freestanding 검사 루틴 |
 
-> 13주차(2026-11-29) 수정 반영: 반례 R1~R12 처리 내용은 [`docs/week13/WORKLOG_구현.md`](docs/week13/WORKLOG_구현.md).
+> 13주차(2026-11-29) 수정 반영: 5개 파트(PEParser·BitCover·입력 검사·VRewriter·검사 루틴) 구조 설명은 [`docs/week13/ARCHITECTURE_week13.md`](docs/week13/ARCHITECTURE_week13.md), 반례 R1~R12 처리 과정은 [`docs/week13/WORKLOG_구현.md`](docs/week13/WORKLOG_구현.md).
 
 ### 재작성 결과(메모리 레이아웃)
 ```
