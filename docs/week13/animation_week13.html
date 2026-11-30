@@ -85,6 +85,11 @@ td.good{color:var(--slate);font-weight:600}
 .detail pre{margin:0;background:var(--panel);border-radius:6px;padding:12px 14px;font:500 13px/1.6 "JetBrains Mono",monospace;white-space:pre;overflow-x:auto}
 .detail .lim{border-left:4px solid var(--red);padding-left:10px}
 .detail code{font:500 13px "JetBrains Mono",monospace;background:var(--panel);padding:1px 5px;border-radius:3px;overflow-wrap:anywhere}
+.terms{margin-top:18px;background:var(--panel);border-radius:8px;padding:16px 18px}
+.terms h3{font:700 15px Inter,sans-serif;margin:0 0 10px}
+.terms dl{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,320px),1fr));gap:14px 28px;margin:0}
+.terms dt{font:700 14px "JetBrains Mono",monospace;margin:0 0 2px;overflow-wrap:anywhere}
+.terms dd{margin:0;font-size:14px;line-height:1.5}
 dl.gl{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:8px 20px;margin:0;font-size:15px}
 dl.gl dt{font-weight:700;white-space:nowrap}
 dl.gl dd{margin:0}
@@ -125,6 +130,7 @@ dl.gl dd{margin:0}
       <div class="result" id="result"></div>
     </div>
   </div>
+  <div class="terms"><h3>이 장면에 나온 용어</h3><dl id="sTerms"></dl></div>
   <div class="detail" id="detail">
     <div>
       <section><h3>추가·변경된 기능</h3><p id="dFeat"></p></section>
@@ -285,6 +291,87 @@ const D={
   where:"tools/bitcover.py  analyze()  ·  tools/vrewriter.py  check_supported()  ·  tools/vtint.py",limit:"거부는 보호가 아니다. 이 입력들은 여전히 보호되지 않는다. 지원하려면 call [reg+disp] 계측과 PIE 재배치 처리를 새로 만들어야 한다."}
 };
 
+// 장면별 용어 풀이: 그 장면의 상자·단계·설명에 나오는 말을 장면 안에서 바로 설명
+const G={
+ fixed:[
+  ["vptr (vfptr)","객체 맨 앞 8바이트에 들어 있는 주소. 그 객체가 쓸 vtable 을 가리킨다. 공격자는 이 8바이트를 덮어써서 가상 호출이 엉뚱한 곳으로 가게 만든다."],
+  ["vtable","클래스의 가상 함수 주소를 순서대로 적어 둔 표. p->f() 같은 가상 호출은 'vptr 가 가리키는 표의 n번째 칸에 적힌 주소로 점프' 로 실행된다."],
+  ["힙 가짜 vtable","공격자가 malloc 으로 만든 메모리에 공격자 함수 주소를 적어 둔 표. 힙은 쓰기 가능한 메모리다."],
+  ["rw-p / r--p","메모리 영역의 권한 표시. r=읽기, w=쓰기, x=실행, p=이 프로세스 전용. rw-p 는 쓰기 가능(힙·스택), r--p 는 읽기 전용."],
+  [".rodata","컴파일러가 상수와 진짜 vtable 을 넣는 읽기 전용 영역. 경계 사례는 여기 있는 '함수 포인터 배열'(vtable 이 아님)로 vptr 를 덮는다."],
+  ["READONLY 검사 · ID 검사","VTint 의 두 검사. READONLY: vptr 가 가리키는 곳이 쓰기 가능하면 차단. ID: 그곳이 속한 4KB 페이지의 첫 8바이트가 VTint 가 심어 둔 난수(ID)가 아니면 차단."],
+  ["종료 코드 0 / 66 / 99","테스트가 결과를 구분하는 값. 0 = 정상 종료, 66 = 공격자 함수가 실행됨(HIJACKED), 99 = VTint 가 탐지하고 프로세스를 끝냄."]],
+ r6:[
+  ["slot","vtable 의 칸 번호. 클래스에 선언한 첫 가상 함수가 slot 0, 두 번째가 slot 1. slot k 의 주소는 'vtable 시작 + 8×k'."],
+  ["base load","mov rax,[rax] — 객체에서 vptr(=vtable 주소)를 레지스터로 읽는 명령."],
+  ["add rax,0x8","slot 1 의 오프셋(8바이트)을 더하는 명령. slot 0 은 더할 게 없어서 이 명령이 없다. 12주차 BitCover 는 이 명령이 끼면 가상 호출로 보지 못했다."],
+  ["slot load","mov rdx,[rax] — vtable 의 해당 칸에서 실제 함수 주소를 읽는 명령. 그 다음 call rdx 로 호출한다."],
+  ["윈도우","base load 부터 slot load 까지의 명령 묶음. VRewriter 가 이 구간을 'jmp 트램펄린' 으로 바꿔 친다."],
+  ["트램펄린","0x600000 에 새로 넣은 짧은 코드. 원래 명령(base load)을 실행하고, 검사 함수를 부르고, 나머지 원래 명령(add, slot load)을 실행한 뒤 원래 자리로 돌아간다."],
+  ["계측 / 미탐","계측 = 가상 호출 지점에 검사를 끼워 넣는 것. 미탐 = 공격인데 탐지하지 못한 것. 계측이 안 된 호출은 항상 미탐이 된다."],
+  ["사본 vtable (K 테스트)","진짜 vtable 의 내용을 힙에 그대로 복사한 것. 내용이 같아서 보호 전에는 정상 실행되지만, 쓰기 가능한 힙에 있으므로 검사가 붙어 있으면 반드시 걸려야 한다. 검사가 붙었는지 확인하는 용도."]],
+ r3:[
+  ["레지스터 rax · rdx …","CPU 안의 64비트 저장 칸 16개(rax, rbx, rcx, rdx, rsi, rdi, rbp, rsp, r8~r15). 기계어는 값을 여기에 넣고 계산한다."],
+  ["this","멤버 함수를 부를 때 넘기는 '대상 객체의 주소'. x86-64 리눅스에서는 첫 번째 인자라 rdi 로 넘긴다. 이 코드는 rax 에 잠시 두었다가 call 직전에 rdi 로 옮긴다."],
+  ["delete p · 가상 소멸자","delete p 는 p 가 가리키는 객체의 소멸자를 가상 호출로 부른다. 그래서 일반 가상 함수와 같은 방식으로 계측된다."],
+  ["caller-saved 레지스터","호출 규약(System V)상 '불린 함수가 마음대로 바꿔도 되는' 레지스터 9개(rax, rcx, rdx, rsi, rdi, r8~r11). 값을 지키고 싶으면 부르는 쪽이 저장해야 한다."],
+  ["__vtint_check","검사 함수. C 로 작성돼 있어 컴파일러가 위 9개 레지스터를 자유롭게 쓴다. 그래서 트램펄린이 미리 저장해야 한다."],
+  ["pushfq / 플래그","플래그 = 직전 비교·연산 결과(같다, 크다 등)를 담은 CPU 상태. pushfq/popfq 로 저장·복원해 원래 코드의 조건 분기가 바뀌지 않게 한다."],
+  ["SIGSEGV","잘못된 메모리 주소에 접근했을 때 운영체제가 프로그램을 강제로 끝내는 신호(Segmentation fault)."]],
+ r4:[
+  ["다중 상속","부모 클래스가 여러 개인 경우. 예: struct M3 : PA, PB, PC. M3 객체 안에 PA·PB·PC 부분이 차례로 들어 있다."],
+  ["2·3차 vptr","다중 상속 객체에는 부모마다 vptr 가 있다. 첫 부모(PA) 부분 것이 1차, PB 부분 것이 2차, PC 부분 것이 3차. PB* 로 호출하면 2차 vptr 를 쓴다."],
+  ["vtable 그룹 (_ZTV2M3)","다중 상속 클래스의 vtable 은 부모별 조각 3개가 붙은 한 덩어리로 만들어진다. 컴파일러는 이 덩어리 전체에 _ZTV2M3 라는 이름 하나를 붙인다."],
+  ["주소점","vptr 가 실제로 가리키는 위치. vtable 덩어리의 맨 앞이 아니라 함수 주소가 시작되는 칸이다. M3 덩어리에는 주소점이 3개(PA용, PB용, PC용) 있다."],
+  ["offset-to-top","각 조각 맨 앞에 있는 숫자. '이 vptr 가 들어 있는 부분이 객체 맨 앞에서 몇 바이트 떨어져 있는지'를 음수로 적는다. PA 조각은 0, PB 조각은 -16, PC 조각은 -32. dynamic_cast 가 객체 시작 주소를 찾을 때 쓴다. 12주차 파서는 이 값이 0 인 조각만 vtable 로 인정해서 PB·PC 조각을 놓쳤다."],
+  ["typeinfo (_ZTI2M3)","클래스 이름과 상속 관계를 담은 객체의 주소. offset-to-top 다음 칸에 있고, 그 다음 칸이 주소점이다. 13주차 파서는 이 칸을 기준으로 주소점을 찾는다."],
+  ["vtsec","VRewriter 가 새로 만든 읽기 전용 영역(0x500000). 진짜 vtable 을 모두 여기로 옮기고 각 페이지 맨 앞에 ID 를 쓴다. 여기를 가리키지 않는 vptr 는 ID 검사에 걸린다."],
+  ["오탐","공격이 아닌데 공격으로 판단해 정상 프로그램을 멈추는 것."]],
+ r1:[
+  ["가상 상속","struct VL : virtual VB 처럼 쓰는 상속. 다이아몬드 상속(VD : VL, VR, 둘 다 VB 를 상속)에서 VB 부분을 하나만 두기 위해 쓴다. VB 부분의 위치가 고정되지 않아 vtable 에 '거리' 정보를 적어 둔다."],
+  ["_ZTV2VD","g++ 가 VD 클래스의 vtable 에 붙이는 이름. _ZTV = vtable, 2 = 뒤따르는 클래스 이름의 글자 수, VD = 클래스 이름. 같은 규칙으로 _ZTI = typeinfo, _ZTT = VTT, _ZTC = 생성 중에 쓰는 vtable."],
+  ["_ZTV2VD 복사본","VRewriter 가 원래 .rodata 에 있던 _ZTV2VD 를 바이트 그대로 vtsec(0x500000)에 복사한 것. 재작성 후 프로그램은 원본 대신 이 복사본을 쓴다. 수정 전에는 복사할 때 맨 앞 8바이트가 빠졌다."],
+  ["offset-to-top","vtable 조각 맨 앞의 숫자. 이 vptr 가 있는 부분이 객체 맨 앞에서 몇 바이트 떨어졌는지를 적는다. _ZTV2VD 에서는 +0x08 칸에 있다(값 0)."],
+  ["vbase offset","가상 상속 vtable 에만 있는 칸. 'VD 객체 안에서 VB 부분이 몇 바이트 뒤에 있는지'를 적는다(여기서는 0x10). offset-to-top 보다 앞, 즉 _ZTV2VD 의 맨 앞(+0x00)에 있다."],
+  ["vptr[-24]","VD* 를 VB* 로 바꾸는 코드가 'vptr 에서 24바이트 앞' 의 값을 읽는다. 주소점이 +0x18 이므로 24바이트 앞은 +0x00, 바로 vbase offset 칸이다. 이 칸이 복사되지 않으면 엉뚱한 값을 더하게 된다."],
+  ["VTT (_ZTT2VD)","가상 상속 클래스를 생성하는 도중에 쓸 vtable 주소 7개를 모아 둔 데이터 표. 코드가 아니라 데이터라서 BitCover 가 데이터 칸까지 찾아 새 주소로 바꿔야 한다."]],
+ r5:[
+  ["4KB 페이지","운영체제가 메모리를 나누는 단위(4096바이트). 주소의 아래 12비트를 0 으로 만들면(vptr & ~0xFFF) 그 주소가 속한 페이지의 시작이 된다."],
+  ["페이지 선두 8바이트","ID 검사는 vptr 가 속한 페이지의 맨 앞 8바이트를 읽어 ID 와 비교한다. vtable 이 페이지 중간에 있어도 그 페이지 맨 앞만 본다."],
+  ["ID","VRewriter 가 재작성할 때마다 새로 뽑는 8바이트 난수. 공격자는 이 값을 미리 알 수 없다."],
+  ["vtsec 1쪽 · 2쪽 · 3쪽","vtsec 의 첫째·둘째·셋째 4KB 페이지. vtable 이 201개면 약 17.8KB 라 5쪽까지 쓴다."],
+  ["0 패딩","다음 vtable 이 페이지 경계를 넘게 되면, 남은 칸을 0 으로 채우고 다음 페이지에서 새로 시작한다. 그래야 새 페이지 맨 앞에 ID 를 쓸 수 있다."],
+  ["Big<0>","테스트 프로그램 fp_many.cpp 의 클래스. 템플릿으로 Big<0>~Big<199> 를 만들어 vtable 을 200개 이상 생기게 한다."]],
+ r8:[
+  [".data","초깃값이 있는 전역 변수가 들어가는 쓰기 가능 영역."],
+  ["상수 초기화 전역 객체","Derived g_static_derived; 처럼 생성자가 상수만 쓰는 전역 객체. 컴파일러가 실행 전에 .data 에 객체 내용을 미리 채워 두고, 실행 중에는 생성자를 부르지 않는다. vptr 도 이때 .data 에 미리 적혀 있다."],
+  ["immediate (코드 상수)","명령 안에 직접 박힌 숫자. 생성자의 mov $0x405638,… 에서 0x405638 이 immediate 다. 12주차에는 이것만 새 vtable 주소로 바꿨다."],
+  ["데이터 패치","코드가 아니라 데이터 영역(.data, .rodata)의 8바이트 칸을 새 주소로 바꾸는 것. 13주차에 추가했다."],
+  ["0x405638 → 0x500478","같은 vtable 의 옛 주소(.rodata)와 새 주소(vtsec). 전역 객체의 vptr 칸을 앞의 값에서 뒤의 값으로 바꾼다."]],
+ r2:[
+  ["/proc/self/maps","리눅스가 제공하는 가상 파일. 현재 프로세스의 메모리 영역마다 '시작-끝 주소, 권한(rwxp), 파일' 이 한 줄씩 적혀 있다. READONLY 검사는 여기서 vptr 가 속한 줄을 찾아 권한을 본다."],
+  ["스택 · 64KB 스레드","스택 = 함수의 지역 변수가 놓이는 메모리. 스레드마다 크기가 정해져 있다. 예전 검사 함수는 지역 변수로 64KB 배열을 잡아서, 스택이 64KB 인 스레드에서는 넘쳐 크래시가 났다."],
+  ["fd (파일 디스크립터)","프로세스가 연 파일마다 주는 번호. 열 수 있는 개수에 상한이 있어서, 다 쓰면 maps 파일을 열 수 없다."],
+  ["버퍼 512B 반복 읽기","maps 를 512바이트씩 여러 번 읽으며 한 글자씩 처리한다. 스택을 1KB 미만만 쓰고, maps 가 아무리 커도 끝까지 읽는다."],
+  ["빠른 경로","vptr 가 vtsec(0x500000 ~ 끝) 안이면 maps 를 읽지 않고 ID 만 비교하는 것. vtsec 은 VRewriter 가 읽기 전용으로 만든 영역이라 쓰기 여부를 확인할 필요가 없다."],
+  ["시스템 콜","프로그램이 운영체제에 일을 부탁하는 호출(open, read 등). 시간이 많이 든다. 빠른 경로에서는 0번 쓴다."],
+  ["fail-closed","판단할 수 없을 때 '통과' 대신 '차단' 을 택하는 정책. maps 를 못 열었는데 vptr 가 vtsec 밖이면 차단한다."]],
+ r11:[
+  ["e.what()","C++ 예외 객체의 메시지를 돌려주는 가상 함수. std::runtime_error 객체는 libstdc++ 가 만들기 때문에 vtable 도 libstdc++ 안에 있다."],
+  ["libstdc++.so","C++ 표준 라이브러리 파일. 프로그램과 별도 파일이고, VTint 는 이 파일을 재작성하지 않는다. 그래서 그 안의 vtable 에는 ID 가 없다."],
+  ["모듈","실행 파일 하나 또는 공유 라이브러리(.so) 하나. 원논문은 'VTint 로 보호된 모듈인가' 를 따진다."],
+  ["페일세이프 (원논문 V-F)","보호되지 않은 모듈의 vtable 이면 ID 를 요구하지 않고 읽기 전용 여부만 보는 규칙. 이게 없으면 라이브러리를 쓰는 정상 호출이 모두 차단된다."],
+  ["dev · inode","maps 각 줄에 적힌 '어느 저장 장치의 몇 번 파일인지' 정보. 두 매핑의 dev·inode 가 같으면 같은 파일이다. 이 값으로 '실행 파일 자신인지, 다른 .so 인지' 를 구분한다."],
+  ["익명 매핑","파일과 연결되지 않은 메모리(힙, mmap 으로 만든 영역). inode 가 0 이다. 공격자가 만든 가짜 vtable 은 여기 있으므로 계속 ID 를 요구한다."]],
+ r12:[
+  ["-O1 / -O2","컴파일러 최적화 수준. 최적화하면 가상 호출이 call [rax+8] 같은 짧은 형태로 바뀐다. 지원 범위는 최적화 없는 -O0 이다."],
+  ["call [rax+8]","메모리에 적힌 주소로 바로 호출하는 명령(메모리 간접 호출). 함수 주소를 레지스터에 꺼내는 단계가 없어서 지금의 트램펄린 방식으로는 검사를 끼울 수 없다."],
+  ["PIE","실행할 때마다 다른 주소에 올라가는 실행 파일 형식(ELF 헤더 e_type = ET_DYN). VTint 는 고정 주소를 전제로 하므로 처리할 수 없다."],
+  ["BitCover","기계어를 읽어 가상 호출과 vtable 참조를 찾는 단계. 여기서 계측할 수 없는 호출 수를 세어 둔다."],
+  ["종료 코드 3 · 거부","VRewriter 가 보호 바이너리를 만들지 않고 이유를 출력한 뒤 끝내는 것. 보호가 아니라 '보호할 수 없다' 는 알림이다."],
+  ["skip","테스트를 통과도 실패도 아닌 '건너뜀' 으로 기록하는 것. 이 테스트들은 도구가 명시적으로 거부하면 skip 으로 처리하도록 만들어져 있다."]]
+};
+
 const $=id=>document.getElementById(id);
 const stage=$("stage"),lines=$("lines"),token=$("token");
 let cur=0,mode="b",step=-1,timer=null,nodeEls={};
@@ -311,6 +398,9 @@ function build(){
   $("sTitle").textContent=s.title;
   $("sMeta").innerHTML=`대표 테스트 <code>${s.tests}</code> · 고친 곳 <code>${s.file}</code>`;
   $("sWhy").textContent=s.why;
+  const g=G[s.id]||[];
+  $("sTerms").innerHTML=g.map(()=>"<div><dt></dt><dd></dd></div>").join("");
+  [...$("sTerms").children].forEach((el,i)=>{el.children[0].textContent=g[i][0];el.children[1].textContent=g[i][1]});
   const d=D[s.id];
   $("dFeat").textContent=d.feat;$("dWhy").textContent=d.why;
   $("dHow").innerHTML=d.how.map(()=>"<li></li>").join("");
