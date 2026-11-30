@@ -36,6 +36,10 @@ h2{font:600 26px/1.15 "Source Serif 4",Georgia,serif;margin:0 0 6px;letter-spaci
 .key{display:flex;gap:16px;flex-wrap:wrap;font-size:13px;color:var(--mute);margin-top:4px}
 .key span::before{content:"";display:inline-block;width:12px;height:12px;border-radius:2px;margin-right:6px;vertical-align:-2px;background:var(--c)}
 .scenes{display:flex;gap:8px;overflow-x:auto;padding:4px 0 10px;scrollbar-width:thin}
+.scenes .grp{flex:none;display:flex;flex-direction:column;gap:4px;padding:0 10px 0 0;border-right:1px solid var(--line)}
+.scenes .grp:last-child{border-right:0}
+.scenes .grp>span{font-size:13px;color:var(--mute);white-space:nowrap}
+.scenes .grp>div{display:flex;gap:6px}
 .scenes button{flex:none}
 button{font:600 14px Inter,sans-serif;min-height:44px;padding:0 14px;border-radius:6px;border:1px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer}
 button:hover{border-color:var(--ink)}
@@ -103,7 +107,7 @@ dl.gl dd{margin:0}
   <div>
     <span class="tab">3팀 VTint · 13주차</span>
     <h1>반례 14건을 고쳐 실패 20개가 0개가 됐다</h1>
-    <p class="lede">99개 테스트를 같은 입력으로 수정 전·후에 돌린 결과입니다. 아래 장면을 고르면 가상 호출 하나가 메모리를 어떻게 지나가는지, 수정 전과 후를 나란히 재생합니다.</p>
+    <p class="lede">99개 테스트를 같은 입력으로 수정 전·후에 돌린 결과입니다. 아래 장면을 고르면 가상 호출 하나가 메모리를 어떻게 지나가는지, 수정 전과 후를 나란히 재생합니다. 장면은 수정이 들어간 단계 순서(① PEParser → ② BitCover → ③ 입력 검사 → ④ VRewriter → ⑤ 검사 루틴)로 놓았고, R 번호는 테스트 담당이 우선순위대로 붙인 수정 요청 번호입니다.</p>
   </div>
   <div>
     <div class="bars" id="bars"></div>
@@ -175,56 +179,71 @@ const BARS=[
   ["정상 입력 N",12,19,19],["계측 범위 K",5,11,11],["원논문 한계 L",2,2,2],["12주차 실패분",0,4,4],["빌드 옵션 B",0,3,3,"거부"],["전체",79,96,99]
 ];
 const S=[
- {id:"fixed",tag:"고정 사례",title:"공격 자체는 그대로 막힌다",tests:"victim·tc1~3 inject",file:"변경 없음",
+ {stage:0,id:"fixed",tag:"고정 사례",title:"공격 자체는 그대로 막힌다",tests:"victim·tc1~3 inject",file:"변경 없음",
   why:"11주차 고정 사례 3종은 입력·기대값을 바꾸지 않았다. 이 장면만 버튼이 '보호 전/후'다.",labels:["보호 전","보호 후"],
   nodes:{att:["공격","vptr 를 힙 주소로 덮음","code",16,50],heap:["힙 가짜 vtable","rw-p","rw",52,24],fn:["공격자 함수","HIJACKED","bad",52,78],chk:["VTint 검사","READONLY · ID","check",86,50]},
   b:{steps:[["att","UAF·오버플로로 vptr 를 가짜 vtable 로 바꿈"],["heap","가상 호출이 가짜 vtable 의 칸을 읽음"],["fn","공격자 함수가 실행됨"]],res:["bad","제어 흐름 탈취 (종료 66)"],sum:"HIJACKED /66"},
   a:{nodes:{fn:["공격자 함수","실행되지 않음","code"]},steps:[["att","같은 공격"],["heap","vptr 가 가리키는 곳은 쓰기 가능한 힙"],["chk","READONLY 검사에서 차단"]],res:["good","탐지·차단 (종료 99)"],sum:"READONLY /99"}},
- {id:"r6",tag:"R6 + R7",title:"slot 1 이상 호출에도 검사가 붙는다",tests:"K_heap_slot1/3, wide20, vdtor, args",file:"bitcover.py",
-  why:"g++ -O0 은 두 번째 이후 가상 함수를 부를 때 add rax,8×k 를 끼워 넣는다. 예전 패턴 매칭은 이 형태와 인자가 많은 호출을 못 알아봤다.",
-  nodes:{call:["p->f1()","mov rax,[rax] · add rax,8","code",17,72],obj:["객체의 vptr","공격자가 바꾼 사본","rw",17,22],tr:["트램펄린 + 검사","","tramp",50,72],vt:["힙의 사본 vtable","rw-p","rw",83,22],fn:["사본 속 함수","그대로 실행","bad",83,72]},
-  b:{nodes:{tr:["(검사 없음)","패턴 불일치로 건너뜀","code"]},steps:[["call","slot 1 호출. vptr 와 슬롯 사이에 add 가 있음"],["obj","vptr 를 읽음"],["vt","검사 없이 바로 슬롯을 읽음"],["fn","가짜 테이블의 함수가 실행"]],res:["bad","미탐 — 그대로 실행 (종료 0)"],sum:"미탐 6건"},
-  a:{nodes:{fn:["사본 속 함수","실행되지 않음","code"]},steps:[["call","add 를 허용하고 역추적을 10 → 64개 명령으로"],["obj","vptr 를 읽음"],["tr","트램펄린으로 우회해 검사 호출"],["vt","검사: 이 vtable 은 쓰기 가능한 힙"]],res:["good","READONLY 탐지 (종료 99)"],sum:"READONLY /99"}},
- {id:"r3",tag:"R3",title:"트램펄린이 레지스터를 지킨다",tests:"N_vdtor, N_args",file:"vrewriter.py",
-  why:"delete p 는 rax 에 this 를 둔 채 rdx 로 vtable 을 읽는다. 검사 함수(C 코드)는 rax 등 9개 레지스터를 자유롭게 쓴다.",
-  nodes:{call:["delete p","rax = this","code",15,50],tr:["트램펄린","","tramp",42,20],chk:["__vtint_check","C 함수","check",76,20],reg:["rax 레지스터","","code",42,80],dtor:["소멸자 호출","this 를 사용","code",80,72]},
-  b:{nodes:{tr:["트램펄린","base 레지스터만 저장","tramp"],reg:["rax 레지스터","this → 쓰레기 값","bad"],dtor:["소멸자 호출","망가진 this","bad"]},steps:[["call","rdx=vtable, rax=this"],["tr","rdx 만 저장"],["chk","검사 함수가 rax 를 덮어씀"],["reg","this 가 사라짐"],["dtor","엉뚱한 주소로 소멸자 실행"]],res:["bad","크래시 SIGSEGV"],sum:"크래시 (R6 만 고칠 때)"},
-  a:{nodes:{tr:["트램펄린","플래그 + 9개 저장, 16B 정렬","tramp"],reg:["rax 레지스터","저장 → 복원","safe"]},steps:[["call","rdx=vtable, rax=this"],["tr","pushfq, rax·rcx·rdx·rsi·rdi·r8~r11 저장"],["chk","검사 통과"],["reg","모두 원래 값으로 복원"],["dtor","올바른 this 로 실행"]],res:["good","정상 DERIVED DTOR (종료 0)"],sum:"정상 /0"}},
- {id:"r4",tag:"R4",title:"다중 상속의 2·3차 vptr 도 옮긴다",tests:"N_m3_pb, N_m3_pc, N_vd_vr, E2",file:"elfparser.py · vrewriter.py",
+ {stage:1,id:"r4",tag:"R4",title:"다중 상속의 2·3차 vptr 도 옮긴다",tests:"N_m3_pb, N_m3_pc, N_vd_vr, E2",file:"elfparser.py · vrewriter.py",
   why:"M3 는 부모가 셋이라 vtable 그룹 하나에 주소점이 3개 있다. 예전 파서는 첫 번째만 후보로 잡았다.",
   nodes:{obj:["M3 객체","vptr 3개","code",15,50],p1:["PA 부분","","safe",52,17],p2:["PB 부분","","safe",52,50],p3:["PC 부분","","safe",52,83],chk:["ID 검사","페이지 선두 8B","check",86,50]},
   b:{nodes:{p1:["PA 부분","vtsec 로 이전됨","safe"],p2:["PB 부분",".rodata 에 그대로","ro"],p3:["PC 부분",".rodata 에 그대로","ro"]},steps:[["obj","PB* b = make_m3(); b->pb()"],["p2","생성자가 원래 .rodata 주소를 기록"],["chk","ID 가 없는 페이지"]],res:["bad","오탐 — 정상 프로그램 차단 (99)"],sum:"ID 오탐 /99"},
   a:{nodes:{p1:["PA 부분","vtsec","safe"],p2:["PB 부분","vtsec","safe"],p3:["PC 부분","vtsec","safe"]},steps:[["obj","같은 호출"],["p2","그룹 136B 를 통째로 옮기고 주소점 3개 모두 패치"],["chk","vtsec 안, ID 일치"]],res:["good","정상 M3 PB b=2 (종료 0)"],sum:"정상 /0"}},
- {id:"r1",tag:"R1",title:"가상 상속 vtable 을 앞칸까지 복사한다",tests:"N_vd_vb",file:"elfparser.py · bitcover.py",
+ {stage:1,id:"r1",tag:"R1",title:"가상 상속 vtable 을 앞칸까지 복사한다",tests:"N_vd_vb",file:"elfparser.py · bitcover.py",
   why:"가상 상속 vtable 은 offset-to-top 앞에 vbase offset 칸이 있다. VD→VB 변환이 이 값을 읽는다.",
   nodes:{obj:["VD 객체","VB* b = make_vd()","code",15,50],grp:["_ZTV2VD 복사본","","safe",50,20],cv:["VD → VB 변환","vptr[-24] 를 더함","code",50,80],call:["b->vb()","","code",85,50]},
   b:{nodes:{grp:["_ZTV2VD 복사본","맨 앞 8바이트 잘림","bad"],call:["b->vb()","엉뚱한 포인터","bad"]},steps:[["obj","가상 기반 포인터로 호출"],["grp","offset-to-top=0 인 곳부터만 복사"],["cv","그 자리에 앞 테이블 값이 와서 오프셋이 틀림"],["call","잘못된 주소에서 vptr 를 읽음"]],res:["bad","크래시 SIGSEGV"],sum:"크래시"},
   a:{nodes:{grp:["_ZTV2VD 복사본","심볼 크기 168B 통째","safe"]},steps:[["obj","같은 호출"],["grp","그룹 전체 복사, VTT 7칸도 새 주소로"],["cv","vbase offset 0x10 이 맞게 읽힘"],["call","VD VB v=7"]],res:["good","정상 실행 (종료 0)"],sum:"정상 /0"}},
- {id:"r5",tag:"R5",title:"vtsec 페이지마다 ID 를 쓴다",tests:"E5_first, E5_all",file:"vrewriter.py",
-  why:"검사는 vfptr 가 속한 4KB 페이지의 첫 8바이트를 본다. vtable 201개면 vtsec 이 5쪽이 된다.",
-  nodes:{q0:["vtsec 1쪽","ID 있음","safe",17,24],q1:["2쪽","","safe",50,24],q2:["3쪽","Big<0> 의 vtable","safe",83,24],call:["Big<0>::f0()","","code",22,76],chk:["ID 검사","3쪽 선두 8B","check",70,76]},
-  b:{nodes:{q1:["2쪽","ID 없음","ro"],q2:["3쪽","ID 없음","ro"]},steps:[["call","vtable 201개, vtsec 20KB"],["q2","이 vtable 은 3쪽에 있음"],["chk","3쪽 선두는 다른 vtable 의 일부"]],res:["bad","오탐 (종료 99)"],sum:"ID 오탐 /99"},
-  a:{nodes:{q1:["2쪽","ID 있음","safe"],q2:["3쪽","ID 있음","safe"]},steps:[["call","같은 프로그램"],["q2","페이지를 넘길 때마다 선두에 ID, 테이블은 경계에 안 걸치게"],["chk","5쪽 모두 같은 ID"]],res:["good","정상 SUM 19900 (종료 0)"],sum:"정상 /0"}},
- {id:"r8",tag:"R8",title:"데이터 속 vtable 주소도 바꾼다",tests:"N_static",file:"bitcover.py · vrewriter.py",
+ {stage:2,id:"r6",tag:"R6",title:"slot 1 이상 호출에도 검사가 붙는다",tests:"K_heap_slot1/3, wide20, vdtor, K_ro_slot1",file:"bitcover.py",
+  why:"g++ -O0 은 두 번째 이후 가상 함수를 부를 때 add rax,8×k 를 끼워 넣는다. 12주차 BitCover 는 이 형태를 가상 호출로 보지 못했다.",
+  nodes:{call:["p->f1()","mov rax,[rax] · add rax,8","code",17,72],obj:["객체의 vptr","공격자가 바꾼 사본","rw",17,22],tr:["트램펄린 + 검사","","tramp",50,72],vt:["힙의 사본 vtable","rw-p","rw",83,22],fn:["사본 속 함수","그대로 실행","bad",83,72]},
+  b:{nodes:{tr:["(검사 없음)","패턴 불일치로 건너뜀","code"]},steps:[["call","slot 1 호출. vptr 와 슬롯 사이에 add 가 있음"],["obj","vptr 를 읽음"],["vt","검사 없이 바로 슬롯을 읽음"],["fn","가짜 테이블의 함수가 실행"]],res:["bad","미탐 — 그대로 실행 (종료 0)"],sum:"미탐 5건"},
+  a:{nodes:{fn:["사본 속 함수","실행되지 않음","code"]},steps:[["call","base load 와 slot load 사이의 add 를 허용"],["obj","vptr 를 읽음"],["tr","트램펄린으로 우회해 검사 호출"],["vt","검사: 이 vtable 은 쓰기 가능한 힙"]],res:["good","READONLY 탐지 (종료 99)"],sum:"READONLY·ID /99"}},
+ {stage:2,id:"r7",tag:"R7",title:"인자가 많은 호출도 찾아낸다",tests:"K_heap_args, N_args",file:"bitcover.py",
+  why:"인자 5개짜리 가상 호출은 함수 주소를 먼저 꺼내 둔 뒤 인자를 계산해서, slot load 와 call 사이에 명령이 24개 있다. 12주차 BitCover 는 call 에서 거꾸로 10개까지만 봤다.",
+  nodes:{slot:["slot load","mov r10,[rax]","code",17,24],args:["인자 계산 24개","imul · shl · mov …","code",50,24],call:["call r10","p->sum6(…)","code",83,24],tr:["트램펄린 + 검사","","tramp",30,78],vt:["힙의 사본 vtable","rw-p","rw",72,78]},
+  b:{nodes:{slot:["slot load","10개 범위 밖 → 못 찾음","bad"],tr:["(검사 없음)","","code"]},steps:[["call","call r10 에서 거꾸로 slot load 를 찾기 시작"],["args","10개를 올라가도 인자 계산 명령만 나옴"],["slot","slot load 는 24개 위에 있어 포기"]],res:["bad","미탐 — 검사 없이 SUM6 실행 (종료 0)"],sum:"미탐"},
+  a:{steps:[["call","같은 호출"],["args","64개까지 올라가며 r10 을 덮어쓰는 명령이 없는지 확인"],["slot","slot load 와 그 앞 base load 를 찾음 → 계측"],["tr","트램펄린으로 검사 호출"],["vt","힙 사본 → READONLY"]],res:["good","READONLY 탐지 (종료 99)"],sum:"READONLY /99"}},
+ {stage:2,id:"r8",tag:"R8",title:"데이터 속 vtable 주소도 바꾼다",tests:"N_static",file:"bitcover.py · vrewriter.py",
   why:"상수로 초기화되는 전역 객체는 실행 중 생성자가 돌지 않고, vptr 가 .data 에 미리 기록돼 있다.",
   nodes:{data:[".data 전역 객체","g_static_derived","code",17,40],ro:[".rodata 원본","옛 vtable","ro",54,18],vs:["vtsec 새 vtable","ID 있음","safe",54,64],chk:["ID 검사","","check",87,40]},
   b:{steps:[["data","vptr = 0x405638 (원본 주소)"],["ro","코드 immediate 만 패치해서 그대로"],["chk","ID 없음"]],res:["bad","오탐 (종료 99)"],sum:"ID 오탐 /99"},
   a:{steps:[["data","8바이트 칸 값이 주소점과 같으면 패치"],["vs","vptr = 0x500478"],["chk","ID 일치"]],res:["good","정상 DERIVED F0 (종료 0)"],sum:"정상 /0"}},
- {id:"r2",tag:"R2 + R9 + R10",title:"검사 루틴이 작고 빨라졌다",tests:"N_small_stack, N_fd_exhausted, C14",file:"vtint_check.c",
-  why:"예전 검사는 호출마다 스택 64KB 버퍼에 /proc/self/maps 를 읽었다. 작은 스택, fd 고갈, 64KB 넘는 maps 에서 깨졌다.",
-  nodes:{thr:["64KB 스택 스레드","N_small_stack","code",16,22],fd:["fd 고갈 상태","N_fd_exhausted","code",16,78],chk:["검사 루틴","","check",50,50],maps:["/proc/self/maps","open · read","ro",84,22],vs:["vtsec 범위인가?","빠른 경로","safe",84,78]},
-  b:{nodes:{chk:["검사 루틴","버퍼 64KB, 매번 maps","bad"]},steps:[["thr","스택이 64KB 뿐인 스레드"],["chk","검사 한 번에 스택 64KB → 넘침"],["fd","fd 가 바닥난 경우"],["maps","open 실패 → 매핑 못 찾음"]],res:["bad","크래시 / READONLY 오탐"],sum:"크래시 · 오탐"},
-  a:{nodes:{chk:["검사 루틴","512B 반복 읽기","check"]},steps:[["thr","같은 스레드"],["chk","스택 1KB 미만"],["vs","vtsec 안이면 maps 를 안 읽고 ID 만"],["fd","fd 가 없어도 정상 호출 통과"]],res:["good","정상 · 호출당 약 15ns"],sum:"정상 /0"}},
- {id:"r11",tag:"R11",title:"라이브러리 vtable 은 페일세이프로 통과",tests:"N_lib_object",file:"vtint_check.c",
-  why:"R6 으로 e.what() 에도 검사가 붙자, ID 가 없는 libstdc++ vtable 이 걸렸다. 원논문 V-F 의 규칙을 넣었다.",
-  nodes:{call:["e.what()","libstdc++ 예외 객체","code",15,50],lib:["libstdc++.so vtable","r--p, 다른 파일","lib",50,20],anon:["익명 r--p 가짜","K_ro 공격","ro",50,80],chk:["ID 검사","","check",85,50]},
-  b:{steps:[["call","slot 2 호출에도 검사"],["lib","보호 안 된 모듈이라 ID 없음"],["chk","ID 불일치 → 차단"]],res:["bad","오탐 (종료 99)"],sum:"ID 오탐 /99"},
-  a:{steps:[["call","같은 호출"],["lib","maps 의 dev·inode 로 다른 파일임을 확인"],["chk","읽기 전용이니 ID 면제"],["anon","익명 매핑 가짜 vtable 은 계속 ID 로 탐지"]],res:["good","정상 LIB WHAT · 공격은 계속 탐지"],sum:"정상 /0"}},
- {id:"r12",tag:"R12",title:"못 지키는 입력은 거부한다",tests:"B1_O1, B2_O2, B3_pie_build",file:"bitcover.py · vrewriter.py",
+ {stage:3,id:"r12",tag:"R12",title:"못 지키는 입력은 거부한다",tests:"B1_O1, B2_O2, B3_pie_build",file:"bitcover.py · vrewriter.py",
   why:"-O1/-O2 의 가상 호출은 call [rax+8] 형태이고 PIE 는 주소가 실행 때 바뀐다. 둘 다 지원 범위 밖이다. 거부는 '보호'가 아니다: 이 입력들은 여전히 보호되지 않는다(지원 범위 밖).",
   nodes:{bin:["-O2 · PIE 빌드","","code",15,50],bc:["BitCover","call [rax+8] 32개","check",47,50],out:["결과 바이너리","","rw",82,22],no:["거부","종료 코드 3","safe",82,78]},
   b:{nodes:{out:["결과 바이너리","검사 0개 · PIE 는 크래시","bad"]},steps:[["bin","지원하지 않는 입력"],["bc","아는 패턴이 없어 계측 0개"],["out","그래도 '성공'으로 출력"]],res:["bad","보호 없음 / 깨진 결과"],sum:"조용히 실패"},
-  a:{steps:[["bin","같은 입력"],["bc","계측 못 하는 호출을 따로 셈"],["no","이유를 출력하고 거부"]],res:["good","거부 → 테스트 skip(허용) · 보호는 여전히 안 됨"],sum:"거부 /3 (보호 안 됨)"}}
+  a:{steps:[["bin","같은 입력"],["bc","계측 못 하는 호출을 따로 셈"],["no","이유를 출력하고 거부"]],res:["good","거부 → 테스트 skip(허용) · 보호는 여전히 안 됨"],sum:"거부 /3 (보호 안 됨)"}},
+ {stage:4,id:"r5",tag:"R5",title:"vtsec 페이지마다 ID 를 쓴다",tests:"E5_first, E5_all",file:"vrewriter.py",
+  why:"검사는 vfptr 가 속한 4KB 페이지의 첫 8바이트를 본다. vtable 201개면 vtsec 이 5쪽이 된다.",
+  nodes:{q0:["vtsec 1쪽","ID 있음","safe",17,24],q1:["2쪽","","safe",50,24],q2:["3쪽","Big<0> 의 vtable","safe",83,24],call:["Big<0>::f0()","","code",22,76],chk:["ID 검사","3쪽 선두 8B","check",70,76]},
+  b:{nodes:{q1:["2쪽","ID 없음","ro"],q2:["3쪽","ID 없음","ro"]},steps:[["call","vtable 201개, vtsec 20KB"],["q2","이 vtable 은 3쪽에 있음"],["chk","3쪽 선두는 다른 vtable 의 일부"]],res:["bad","오탐 (종료 99)"],sum:"ID 오탐 /99"},
+  a:{nodes:{q1:["2쪽","ID 있음","safe"],q2:["3쪽","ID 있음","safe"]},steps:[["call","같은 프로그램"],["q2","페이지를 넘길 때마다 선두에 ID, 테이블은 경계에 안 걸치게"],["chk","5쪽 모두 같은 ID"]],res:["good","정상 SUM 19900 (종료 0)"],sum:"정상 /0"}},
+ {stage:4,id:"r3",tag:"R3",title:"트램펄린이 레지스터를 지킨다",tests:"N_vdtor, N_args",file:"vrewriter.py",
+  why:"delete p 는 rax 에 this 를 둔 채 rdx 로 vtable 을 읽는다. 검사 함수(C 코드)는 rax 등 9개 레지스터를 자유롭게 쓴다.",
+  nodes:{call:["delete p","rax = this","code",15,50],tr:["트램펄린","","tramp",42,20],chk:["__vtint_check","C 함수","check",76,20],reg:["rax 레지스터","","code",42,80],dtor:["소멸자 호출","this 를 사용","code",80,72]},
+  b:{nodes:{tr:["트램펄린","base 레지스터만 저장","tramp"],reg:["rax 레지스터","this → 쓰레기 값","bad"],dtor:["소멸자 호출","망가진 this","bad"]},steps:[["call","rdx=vtable, rax=this"],["tr","rdx 만 저장"],["chk","검사 함수가 rax 를 덮어씀"],["reg","this 가 사라짐"],["dtor","엉뚱한 주소로 소멸자 실행"]],res:["bad","크래시 SIGSEGV"],sum:"크래시 (R6 만 고칠 때)"},
+  a:{nodes:{tr:["트램펄린","플래그 + 9개 저장, 16B 정렬","tramp"],reg:["rax 레지스터","저장 → 복원","safe"]},steps:[["call","rdx=vtable, rax=this"],["tr","pushfq, rax·rcx·rdx·rsi·rdi·r8~r11 저장"],["chk","검사 통과"],["reg","모두 원래 값으로 복원"],["dtor","올바른 this 로 실행"]],res:["good","정상 DERIVED DTOR (종료 0)"],sum:"정상 /0"}},
+ {stage:5,id:"r2",tag:"R2",title:"검사 루틴이 스택을 거의 쓰지 않는다",tests:"N_small_stack",file:"vtint_check.c",
+  why:"12주차 검사 함수는 maps 를 담으려고 지역 변수로 64KB 배열을 잡았다. 스택이 64KB 인 스레드에서는 이것만으로 스택이 넘친다.",
+  nodes:{thr:["64KB 스택 스레드","N_small_stack","code",16,50],chk:["검사 루틴","","check",50,50],stk:["스레드 스택","크기 64KB","ro",84,24],maps:["/proc/self/maps","","ro",84,78]},
+  b:{nodes:{chk:["검사 루틴","지역 배열 64KB","bad"],stk:["스레드 스택","끝을 넘어 접근","bad"]},steps:[["thr","스택이 64KB 뿐인 스레드에서 가상 호출"],["chk","검사 함수가 시작하자마자 64KB 배열을 잡음"],["stk","스택 끝을 넘어선 주소에 접근"]],res:["bad","크래시 SIGSEGV"],sum:"크래시"},
+  a:{nodes:{chk:["검사 루틴","버퍼 512B","check"],maps:["/proc/self/maps","512B 씩 반복 읽기","ro"]},steps:[["thr","같은 스레드"],["chk","지역 변수 1KB 미만"],["maps","(vtsec 밖일 때만) 512바이트씩 나눠 읽음"]],res:["good","정상 DERIVED F0 (종료 0)"],sum:"정상 /0"}},
+ {stage:5,id:"r9",tag:"R9",title:"maps 가 아무리 길어도 끝까지 읽는다",tests:"C14_big_maps, N_many_maps",file:"vtint_check.c",
+  why:"maps 는 메모리 영역 하나당 한 줄이다. 영역이 수천 개면 64KB 를 넘는데, 12주차 검사 함수는 앞 64KB 만 읽고 나머지를 버렸다.",
+  nodes:{mm:["mmap 3000번","maps 줄 수천 개","code",16,50],maps:["/proc/self/maps","64KB 초과","ro",50,22],chk:["검사 루틴","","check",50,78],vt:["정상 vtable 페이지","maps 뒤쪽 줄","safe",84,50]},
+  b:{nodes:{chk:["검사 루틴","앞 64KB 만 읽음","bad"]},steps:[["mm","영역을 3000개 만들어 maps 를 64KB 넘게 키움"],["maps","앞 64KB 까지만 읽고 멈춤"],["chk","vtable 이 있는 줄이 잘려 '매핑 없음'"]],res:["bad","READONLY 오탐 region=[unmapped]"],sum:"READONLY 오탐"},
+  a:{nodes:{chk:["검사 루틴","끝까지 읽음","check"]},steps:[["mm","같은 상태"],["maps","512바이트씩 EOF 까지 반복해서 읽음"],["vt","한 글자씩 파싱하다 해당 줄을 찾으면 중단"],["chk","r--p, ID 일치 → 통과"]],res:["good","정상 통과 (C14 PASS)"],sum:"정상"}},
+ {stage:5,id:"r10",tag:"R10",title:"vtsec 안이면 maps 를 읽지 않는다",tests:"N_fd_exhausted",file:"vtint_check.c · vrewriter.py",
+  why:"파일을 더 열 수 없는 상태(fd 고갈)에서는 maps 를 열지 못해 '매핑 없음' 으로 차단됐다. 정상 호출도 매번 open·read·close 를 해서 느렸다.",
+  nodes:{fd:["fd 고갈 상태","N_fd_exhausted","code",16,50],vs:["vtsec 범위인가?","0x500000 ~ 끝","safe",50,22],maps:["/proc/self/maps","open 필요","ro",50,78],chk:["ID 비교","페이지 선두 8B","check",84,50]},
+  b:{nodes:{vs:["(범위 확인 없음)","","code"],maps:["/proc/self/maps","open 실패","bad"]},steps:[["fd","열 수 있는 파일을 모두 사용한 상태"],["maps","검사 루틴이 maps 를 열려다 실패"]],res:["bad","READONLY 오탐 region=[unmapped]"],sum:"READONLY 오탐"},
+  a:{steps:[["fd","같은 상태"],["vs","vptr 가 vtsec 안 → maps 를 열지 않음"],["chk","ID 만 비교 → 통과"]],res:["good","정상 · 시스템 콜 0번"],sum:"정상 /0"}},
+ {stage:5,id:"r11",tag:"R11",title:"라이브러리 vtable 은 페일세이프로 통과",tests:"N_lib_object",file:"vtint_check.c",
+  why:"R6 으로 e.what() 에도 검사가 붙자, ID 가 없는 libstdc++ vtable 이 걸렸다. 원논문 V-F 의 규칙을 넣었다.",
+  nodes:{call:["e.what()","libstdc++ 예외 객체","code",15,50],lib:["libstdc++.so vtable","r--p, 다른 파일","lib",50,20],anon:["익명 r--p 가짜","K_ro 공격","ro",50,80],chk:["ID 검사","","check",85,50]},
+  b:{steps:[["call","slot 2 호출에도 검사"],["lib","보호 안 된 모듈이라 ID 없음"],["chk","ID 불일치 → 차단"]],res:["bad","오탐 (종료 99)"],sum:"ID 오탐 /99"},
+  a:{steps:[["call","같은 호출"],["lib","maps 의 dev·inode 로 다른 파일임을 확인"],["chk","읽기 전용이니 ID 면제"],["anon","익명 매핑 가짜 vtable 은 계속 ID 로 탐지"]],res:["good","정상 LIB WHAT · 공격은 계속 탐지"],sum:"정상 /0"}}
 ];
 
 // 장면별 상세 설명: feat 기능 / why 필요 이유 / how 동작 순서 / codeT·code 실제 코드·메모리 / check 확인 / where 고친 곳 / limit 남은 한계
@@ -235,18 +254,6 @@ const D={
   codeT:"실제 출력 (보호 후)",code:"$ ./victim_hardened inject\n[leak] fake vtable @ 0x2766feb0 (heap, writable)\nVTINT DETECTED READONLY vfptr=0x2766feb0 region=[rw-p]   (종료 99)\n\n$ ./victim_hardened rodata\nVTINT DETECTED ID vfptr=0x4020b8 region=[r--p]          (종료 99)",
   check:"test_fixed_cases.py 의 D1~D7 통과. 같은 입력을 5번씩 돌려 판정이 매번 같은지 보고, 고정 사례 파일(fixed_cases.json)의 SHA-256 이 처음과 같은지도 확인한다. tc1~tc3(직접 만든 사례)도 같은 방식으로 통과.",
   where:"변경 없음",limit:"없음. 이 장면은 회귀 확인용이다."},
- r6:{feat:"BitCover 가 인식하는 가상 호출 기계어 패턴을 넓혔다. ① base load 와 slot load 사이의 add 명령 1개 허용, ② call 에서 거꾸로 찾는 범위를 10개 → 64개 명령으로 확대.",
-  why:"g++ -O0 은 slot 0 이 아닌 가상 함수를 부를 때 add 로 슬롯 오프셋을 따로 더한다. 예전 BitCover 는 이 형태를 가상 호출로 보지 않아 검사를 넣지 않았다. 고정 사례가 모두 slot 0 이라 12주차까지는 드러나지 않았다. 인자가 5개인 호출은 slot load 와 call 사이에 인자 계산 명령이 24개 있어서 10개 한도에 걸렸다.",
-  how:["BitCover 가 실행 코드에서 call 레지스터 명령을 찾는다.","거꾸로 올라가며 그 레지스터에 메모리 값을 넣는 slot load(mov rS,[rB+d])를 찾는다. 사이에 rS 를 덮어쓰는 명령이 있으면 포기.","slot load 바로 앞이 add rB,imm 이면 그것도 포함하고, 그 앞의 base load(mov rB,[객체])를 찾는다.","base load ~ slot load 구간(윈도우)을 jmp 로 바꾸고, 트램펄린에서 원래 명령(add 포함)을 그대로 실행한다.","안전장치: 주소가 RIP 기준이면 옮기면 값이 틀어지므로 제외. 다른 분기가 윈도우 중간으로 들어오면 제외."],
-  codeT:"slot 1 가상 호출의 기계어 (g++ -O0)",code:"mov rax,[rbp-0x140]   ; 객체 포인터\nmov rax,[rax]         ; base load  ← 윈도우 시작 (rax = vptr)\nadd rax,0x8           ; slot 1 오프셋  ← 예전엔 여기서 인식 실패\nmov rdx,[rax]         ; slot load  ← 윈도우 끝\nmov rax,[rbp-0x140]\nmov rdi,rax           ; this\ncall rdx",
-  check:"w13 테스트 프로그램의 계측된 가상 호출 18개 → 32개(전체). K 계측 범위 검사 5/11 → 11/11 탐지. 정상 입력 N_slot1/3, N_wide20 은 계측된 상태에서도 출력이 같다.",
-  where:"tools/bitcover.py  _match_vcall()",limit:"-O1 이상에서 나오는 call [rax+8] 형태(메모리 간접 호출)는 여전히 계측하지 못한다. 그런 입력은 R12 에서 거부한다."},
- r3:{feat:"트램펄린이 검사 함수를 부르기 전에 caller-saved 레지스터 9개(rax, rcx, rdx, rsi, rdi, r8~r11)와 플래그를 모두 저장하고, 끝난 뒤 복원한다. 스택은 호출 지점 아래 128바이트를 건너뛰고 16바이트로 정렬한다.",
-  why:"x86-64 리눅스 호출 규약(System V)에서 호출된 함수는 이 9개 레지스터를 보존하지 않아도 된다. 검사 함수는 C 로 작성돼 있어 이 레지스터를 자유롭게 쓴다. 그런데 원래 코드는 윈도우 앞에서 rax 에 this 를 넣어 두고 call 직전에 다시 쓴다. 12주차 트램펄린은 base 레지스터 하나만 저장해서, R6 으로 delete p 지점이 계측되자 this 가 망가져 크래시가 났다.",
-  how:["원래 base load 실행 (vptr 를 레지스터에 읽음).","lea rsp,[rsp-128]: 함수가 스택 아래에 임시로 둔 값(red zone)을 덮지 않도록 건너뜀.","pushfq 와 push 9번으로 플래그·레지스터 저장.","rbp 에 현재 rsp 를 보관하고 and rsp,-16 으로 정렬. 호출 규약이 call 시점의 16바이트 정렬을 요구하기 때문.","rdi = vptr 로 __vtint_check 호출. 공격이면 내부에서 종료 99.","rsp 복원 → pop 9번 → popfq → rsp 원위치 → 원래 [add +] slot load → 원래 위치로 jmp."],
-  codeT:"트램펄린 (수정 후)",code:"mov rdx,[rax]            ; 원래 base load\nlea rsp,[rsp-128]\npushfq\npush rax..r11  (9개)\npush rbp\nmov rdi,rdx              ; 검사할 vptr\nmov rbp,rsp\nand rsp,-16\nmovabs rax,__vtint_check\ncall rax\nmov rsp,rbp\npop rbp\npop r11..rax\npopfq\nlea rsp,[rsp+128]\nadd rdx,0x30             ; 원래 add\nmov rdx,[rdx]            ; 원래 slot load\njmp <원래 다음 명령>",
-  check:"R6 만 적용하고 트램펄린은 그대로 둔 빌드로 N_vdtor 크래시(Segmentation fault)를 직접 재현했다. R3 적용 후 N_vdtor, N_args 정상, K_heap_vdtor, K_heap_args 는 READONLY 탐지.",
-  where:"tools/vrewriter.py  build_trampoline()",limit:"검사 한 번에 push 11번·pop 11번과 정렬 명령이 더해진다. 예비 측정에서 가상 호출 1회당 약 2.7ns → 15ns(빠른 경로 포함)."},
  r4:{feat:"PEParser(ELFParser)가 vtable 을 '그룹' 단위로 찾는다. 심볼 _ZTV…(vtable), _ZTC…(생성 중 vtable)의 크기(st_size)로 범위를 잡고, 그룹 안에서 typeinfo(_ZTI…) 주소가 들어 있는 칸의 바로 다음을 모두 주소점으로 기록한다.",
   why:"부모가 여러 개인 클래스(M3 : PA, PB, PC)는 객체 안에 vptr 가 부모 수만큼 있고, 각각 같은 그룹 안의 다른 주소점을 가리킨다. 예전 파서는 offset-to-top 이 0 인 첫 부분만 vtable 로 잡았다. 그래서 2·3차 vptr 를 쓰는 생성자 명령이 패치되지 않았고, 그 vptr 는 계속 옛 .rodata 를 가리켜 ID 검사에 걸렸다(정상 프로그램 차단).",
   how:["심볼 표에서 _ZTV·_ZTC 심볼과 크기를 읽는다(쓰기 가능 섹션의 라이브러리 사본은 제외).","그룹 바이트를 8바이트씩 보며 값이 _ZTI 심볼 주소인 칸을 찾는다. 그 다음 칸이 주소점.","VRewriter 가 그룹 전체를 vtsec 으로 복사하고, 주소점마다 '새 그룹 시작 + 같은 오프셋'을 계산한다.","BitCover 가 찾은 코드 속 상수(mov $주소점) 중 어떤 주소점이든 일치하면 새 주소로 바꾼다.","심볼이 없는 바이너리는 예전 패턴 스캔을 쓰되, 바로 뒤에 [음수 offset-to-top][같은 typeinfo][함수 주소]가 이어지면 같은 그룹으로 묶는다."],
@@ -259,36 +266,66 @@ const D={
   codeT:"_ZTV2VD 앞부분과 변환 코드",code:"_ZTV2VD (0x405198, 168바이트)\n+0x00  0x10       vbase offset   ← 예전엔 복사 안 됨\n+0x08  0          offset-to-top\n+0x10  _ZTI2VD    typeinfo\n+0x18  ...        ← 주소점 1\n\nVD* → VB* 변환 (g++ -O0):\nmov rdx,[rax]     ; vptr (= 주소점 +0x18)\nsub rdx,0x18      ; vptr-24 = +0x00\nmov rdx,[rdx]     ; vbase offset 0x10 을 읽음",
   check:"N_vd_vb 크래시(SIGSEGV) → 정상 'VD VB v=7'. N_vd_vl, N_vd_vr 정상, K_heap_vd_vr 탐지 유지. 재작성 로그에 [dref] .rodata@0x405240 _ZTT2VD … 7줄 확인.",
   where:"tools/elfparser.py  ·  tools/bitcover.py  data_refs()  ·  tools/vrewriter.py",limit:"strip 된 바이너리는 심볼 크기를 알 수 없어 이 앞쪽 칸을 보장하지 못한다."},
- r5:{feat:"vtsec 의 4KB 페이지마다 선두 8바이트에 ID 를 쓴다. vtable 그룹이 페이지 경계에 걸치게 되면 남은 칸을 0 으로 채우고 다음 페이지에서 시작한다.",
-  why:"ID 검사는 'vptr 가 속한 4KB 페이지의 첫 8바이트'(vptr & ~0xFFF)를 ID 와 비교한다. 예전에는 vtsec 맨 앞에만 ID 를 써서, vtable 이 많아 vtsec 이 4KB 를 넘으면 둘째 페이지부터 있는 진짜 vtable 이 모두 ID 검사에 걸렸다. 원논문도 페이지마다 ID 를 둔다.",
-  how:["vtsec 첫 8바이트에 ID.","그룹을 차례로 이어 붙인다.","다음 그룹이 현재 페이지를 넘으면 0 으로 채워 페이지를 끝내고, 새 페이지 선두에 ID 를 다시 쓴 뒤 그룹을 놓는다.","그룹 하나가 4088바이트보다 크면 한 페이지에 못 들어가므로 경고를 출력한다."],
-  codeT:"vtsec 배치 (vtable 201개, 17,840바이트)",code:"0x500000  [ID] vtable vtable ... vtable [0 패딩]\n0x501000  [ID] vtable ... [0 패딩]\n0x502000  [ID] vtable ...\n0x503000  [ID] ...\n0x504000  [ID] ...",
-  check:"fp_many.cpp(vtable 201개)를 재작성해 LIEF 로 vtsec 을 읽어 5페이지 선두가 모두 같은 ID 인지 확인. E5_first, E5_last, E5_all 과 test_build.py A12('vtable 이 있는 모든 페이지에 ID') 통과.",
-  where:"tools/vrewriter.py  rewrite() 1단계",limit:"그룹 하나가 4088바이트를 넘는 클래스(가상 함수 약 500개 이상)는 둘째 페이지의 주소점이 ID 검사를 통과하지 못한다."},
+ r6:{feat:"BitCover 가 base load 와 slot load 사이의 add 명령 1개를 허용한다. add 바이트는 트램펄린의 slot 쪽에 함께 넣어 원래 순서대로 실행한다.",
+  why:"g++ -O0 은 slot 0 이 아닌 가상 함수를 부를 때 add 로 슬롯 오프셋을 따로 더한다. 예전 BitCover 는 slot load 바로 앞이 base load 여야만 가상 호출로 인정해서, slot 1 이상 호출과 가상 소멸자 호출에 검사를 넣지 않았다. 고정 사례가 모두 slot 0 이라 12주차까지는 드러나지 않았다.",
+  how:["BitCover 가 실행 코드에서 call 레지스터 명령을 찾는다.","거꾸로 올라가며 그 레지스터에 메모리 값을 넣는 slot load(mov rS,[rB+d])를 찾는다.","slot load 바로 앞이 add rB,상수 이면 그것도 포함하고, 그 앞의 base load(mov rB,[객체])를 찾는다.","base load ~ slot load 구간(윈도우)을 jmp 로 바꾸고, 트램펄린에서 원래 명령(add 포함)을 그대로 실행한다.","안전장치: 주소가 RIP 기준이면 옮기면 값이 틀어지므로 제외. 다른 분기가 윈도우 중간으로 들어오면 제외."],
+  codeT:"slot 1 가상 호출의 기계어 (g++ -O0)",code:"mov rax,[rbp-0x140]   ; 객체 포인터\nmov rax,[rax]         ; base load  ← 윈도우 시작 (rax = vptr)\nadd rax,0x8           ; slot 1 오프셋  ← 예전엔 여기서 인식 실패\nmov rdx,[rax]         ; slot load  ← 윈도우 끝\nmov rax,[rbp-0x140]\nmov rdi,rax           ; this\ncall rdx",
+  check:"K_heap_slot1, K_heap_slot3, K_heap_wide20, K_heap_vdtor 가 READONLY 탐지, K_ro_slot1 이 ID 탐지로 바뀜(수정 전에는 모두 탐지 없이 실행). 정상 입력 N_slot1/3, N_wide20 은 계측된 상태에서도 출력이 같다. R7 과 합쳐 w13 의 계측된 가상 호출 18개 → 32개(전체).",
+  where:"tools/bitcover.py  _match_vcall()",limit:"이 수정으로 delete p, e.what() 같은 호출에 검사가 새로 붙으면서 숨어 있던 두 문제가 드러났다: 트램펄린 레지스터 문제(R3), 라이브러리 vtable 문제(R11). -O1 이상의 call [rax+8] 형태는 여전히 계측하지 못한다(R12 에서 거부)."},
+ r7:{feat:"BitCover 가 call 에서 거꾸로 slot load 를 찾는 범위를 10개 → 64개 명령으로 늘렸다(BACKTRACK = 64). 그 사이에 slot 레지스터를 덮어쓰는 명령이 있으면 지금처럼 포기한다.",
+  why:"g++ -O0 은 인자가 많은 가상 호출에서 함수 주소를 먼저 r10 에 꺼내 두고, 그 다음 인자 5개를 계산해 rsi·rdx·rcx·r8·r9 에 넣은 뒤 call r10 을 한다. 인자 계산이 24개 명령이라 10개 한도 안에서는 slot load 가 보이지 않았다.",
+  how:["call r10 에서 거꾸로 한 명령씩 올라간다.","각 명령이 r10 을 덮어쓰는지 확인한다(capstone 의 regs_access). 덮어쓰면 그 호출은 포기.","mov r10,[rax] 를 만나면 slot load. 그 앞의 add 와 base load 를 R6 과 같은 방식으로 찾는다.","최대 64개 명령까지 본다."],
+  codeT:"인자 5개 가상 호출 (w13 K_heap_args, 일부)",code:"mov rax,[rbp-0x118]\nmov rax,[rax]          ; base load\nadd rax,0x20           ; slot 4 (sum6)\nmov r10,[rax]          ; slot load   ← call 에서 24개 위\nmov rax,[rbp-0x38]\nimul rdi,rax,0x2710    ; 인자 계산 시작\n...                    ; (imul, shl, add, mov 등 22개)\nmov rcx,r11\nmov rdi,rax            ; this\ncall r10",
+  check:"K_heap_args 가 탐지 없이 실행(SUM6 108642) → READONLY 탐지(종료 99). N_args 는 계측된 상태에서도 출력이 같다(SUM6 108642). w13 에서 이 형태는 2곳(사이 명령 24개).",
+  where:"tools/bitcover.py  BitCover.BACKTRACK, _match_vcall()",limit:"slot load 가 call 에서 64개보다 멀면 여전히 못 찾는다. 그런 호출은 검사 없이 실행되고, 계측이 1개라도 있으면 입력 검사(R12)도 잡지 못한다."},
  r8:{feat:"BitCover 가 코드뿐 아니라 데이터 섹션(.rodata*, .data*)에서도 vtable 주소를 찾고, VRewriter 가 그 칸을 새 주소로 덮는다.",
   why:"Derived g_static_derived; 처럼 상수로 초기화되는 전역 객체는 컴파일러가 .data 에 vptr 값까지 채워 넣는다. 실행 중 생성자가 돌지 않으므로, 생성자 명령의 상수를 바꾸는 기존 방식으로는 이 vptr 가 옛 .rodata 주소로 남아 ID 검사에 걸렸다. 원논문은 relocation 표로 이런 참조를 찾지만, -no-pie ELF 에는 그 정보가 남지 않는다.",
   how:["쓰기 가능 여부와 상관없이 .rodata*, .data* 섹션을 8바이트 단위로 읽는다.","값이 어떤 vtable 주소점과 정확히 같은 칸을 목록에 넣는다(vtable 그룹 안쪽은 제외).","VRewriter 가 그 칸에 새 주소점을 쓴다.","데이터에서만 참조되는 vtable 도 '확정'으로 보고 옮긴다."],
   codeT:"재작성 로그",code:"[dref] .data@0x409010 g_static_derived  0x405638 -> 0x500478\n[dref] .rodata@0x405240 _ZTT2VD  0x4051b0 -> 0x500048\n...  (w13: VTT 11칸 + 전역 객체 1칸 = 12칸)",
   check:"N_static 이 ID 오탐에서 정상 'DERIVED F0' 로. R1 의 VTT 패치도 이 기능으로 동작한다.",
   where:"tools/bitcover.py  data_refs()  ·  tools/vrewriter.py  3b 단계",limit:"값이 같은지로만 판단하므로, 우연히 vtable 주소와 같은 정수 데이터가 있으면 함께 바뀐다. 원논문은 relocation 표를 써서 이 문제가 없다."},
- r2:{feat:"검사 루틴(__vtint_check)을 다시 작성했다. ① maps 를 512바이트 버퍼로 끝까지 반복해서 읽으며 한 글자씩 파싱, ② vptr 가 vtsec 안이면 maps 를 읽지 않고 ID 만 비교(빠른 경로), ③ maps 를 열 수 없으면 vtsec 밖 주소는 탈락.",
-  why:"예전 검사 루틴은 호출마다 스택에 64KB 배열을 잡고 /proc/self/maps 를 한 번에 읽었다. 그 결과 세 가지가 깨졌다. 스택이 64KB 인 스레드에서는 배열 자체가 스택을 넘어 크래시(N_small_stack). 매핑이 많아 maps 가 64KB 를 넘으면 뒤쪽이 잘려 '매핑 없음' 오탐(C14). 파일 디스크립터가 바닥나 open 이 실패하면 역시 오탐(N_fd_exhausted).",
-  how:["vptr 가 [VTSEC_START, VTSEC_END) 안인지 본다. VRewriter 가 컴파일할 때 이 두 값을 넣는다.","안이면: vtsec 은 VRewriter 가 읽기 전용(R)으로 만든 영역이라 쓰기 불가가 보장된다. 페이지 선두 ID 만 비교하고 끝. 시스템 콜 0번.","밖이면: maps 를 512바이트씩 read 하며 '시작-끝 권한 오프셋 장치 inode 경로' 를 상태 기계로 파싱. 찾으면 바로 중단.","해당 매핑이 쓰기 가능이면 READONLY 탐지, 읽을 수 없으면 탐지, 아니면 ID 비교.","maps 를 못 열면 쓰기 여부를 알 수 없으므로 탐지(fail-closed)."],
-  codeT:"검사 순서 (vtint_check.c 요약)",code:"if (VTSEC_START <= vtbl < VTSEC_END) {      // 빠른 경로\n    if (*(page of vtbl) == ID) return;      // 통과\n    detected(\"ID\");\n}\nif (!scan_maps(vtbl, ...))                  // 512B 씩 반복 읽기\n    detected(\"READONLY\", \"maps-unavailable\");\nif (못 찾음)        detected(\"READONLY\", \"unmapped\");\nif (perms[1]=='w')  detected(\"READONLY\");\nif (*(page) != ID)  ... R11 페일세이프 ... detected(\"ID\");",
-  check:"N_small_stack, N_many_maps, N_fd_exhausted, C14_big_maps 통과. 빠른 경로를 끈 빌드(VTINT_FASTPATH=0)와 비교하니 작은 스택·큰 maps 는 버퍼 변경만으로, fd 고갈은 빠른 경로가 있어야 해결됨을 확인. 예비 측정에서 호출 1회당 maps 경로 약 6,200ns, 빠른 경로 약 15ns.",
-  where:"runtime/vtint_check.c  __vtint_check(), scan_maps()  ·  tools/vrewriter.py  build_check_blob()",limit:"vtsec 밖 vtable(라이브러리 등)을 쓰는 호출은 여전히 maps 를 읽는다. fd 가 바닥난 상태에서 그런 호출은 탈락한다(의도한 정책)."},
- r11:{feat:"원논문 V-F 의 페일세이프를 넣었다. ID 가 맞지 않아도, vptr 가 가리키는 곳이 '이 실행 파일이 아닌 다른 파일(.so)'의 읽기 전용 매핑이면 통과시킨다.",
-  why:"VTint 는 실행 파일만 재작성한다. libstdc++ 같은 라이브러리의 vtable 은 옮겨지지 않아 ID 가 없다. R6 으로 e.what()(slot 2) 호출에도 검사가 붙자 라이브러리가 만든 예외 객체의 정상 호출이 ID 검사에 걸렸다. 원논문은 '보호되지 않은 모듈의 vtable 에는 읽기 전용 검사만 적용한다'고 정해 두었다.",
-  how:["maps 를 읽을 때 각 줄의 장치 번호(dev)와 inode 도 기록한다.","검사 루틴 자신의 주소(&__vtint_check)가 들어 있는 매핑 = 보호된 실행 파일.","ID 가 틀렸을 때 vptr 의 매핑이 inode≠0(파일에서 올라온 매핑)이고 실행 파일과 dev·inode 가 다르면 통과.","익명 매핑(힙, mmap 으로 만든 영역, inode=0)과 실행 파일 자신의 영역은 그대로 ID 탐지.","READONLY 검사는 면제하지 않는다. 쓰기 가능하면 라이브러리여도 탐지."],
-  codeT:"maps 줄과 판정 (주소·inode 값은 예시)",code:"7f..-7f.. r--p 001c0000 08:01 1234567  /usr/lib/x86_64-linux-gnu/libstdc++.so.6\n          → 다른 파일, 읽기 전용 → ID 면제 (통과)\n00500000-00505000 r--p 00005000 08:01 7654321  /work/out/w13_hardened\n          → 실행 파일 자신 → ID 필수\n7f..-7f.. r--p 00000000 00:00 0\n          → 익명 매핑 → ID 필수 (K_ro 공격은 여기서 탐지)",
-  check:"페일세이프를 끈 빌드(VTINT_FAILSAFE=0)에서는 N_lib_object 가 ID 오탐, 켜면 정상 'LIB WHAT'. K_ro_slot0(익명 r--p 가짜 vtable)과 단위 테스트 C6(.rodata), C7(코드 영역)은 계속 ID 탐지.",
-  where:"runtime/vtint_check.c  scan_maps(), __vtint_check() 마지막 부분",limit:"공격자가 라이브러리 안의 읽기 전용 데이터를 가짜 vtable 로 쓰면 ID 가 면제되어 통과한다. 원논문 V-F 도 같은 설계라 원논문과 같은 한계다."},
  r12:{feat:"VRewriter 가 재작성 전에 입력을 확인해, 보호할 수 없는 입력이면 종료 코드 3과 이유를 출력하고 거부한다. 필요하면 --allow-partial 로 강제할 수 있다.",
   why:"-O1/-O2 빌드는 가상 호출이 call [rax+8] 처럼 메모리에서 바로 호출하는 형태라 BitCover 가 하나도 계측하지 못한다. PIE 는 실행 때 주소가 바뀌어 고정 주소를 전제로 한 패치가 결과물을 깨뜨린다. 예전에는 두 경우 모두 '성공'으로 끝나 사용자는 보호됐다고 믿게 됐다.",
   how:["ELF 헤더 e_type 이 ET_DYN(PIE)이면 거부.","BitCover 가 call [reg+disp](RIP·RSP 기준 제외)를 1개라도 찾으면 거부. -O0 빌드에는 이런 호출이 0개라 정상 입력은 거부되지 않는다.","확정 vtable 이 있는데 계측된 가상 호출이 0개면 거부.","거부 시 예외(UnsupportedInput)를 올리고 종료 코드 3."],
   codeT:"실제 출력",code:"[VRewriter] 거부: 계측할 수 없는 메모리 간접 호출 32개\n  (예: 0x402da2 call qword ptr [rax], 0x40302e call qword ptr [rax + 8]).\n  -O1 이상 최적화 빌드로 보임 → 보호가 불완전하므로 거부\n\n[VRewriter] 거부: PIE(ET_DYN) 입력은 지원하지 않음",
   check:"B1_O1, B2_O2, B3_pie_build 가 실패에서 skip 으로 바뀜. 테스트가 '도구가 명시적으로 거부하면 허용'으로 정해 둔 처리다. 기존 -O0 입력(victim, tc1~3, w13 등)은 하나도 거부되지 않았다.",
-  where:"tools/bitcover.py  analyze()  ·  tools/vrewriter.py  check_supported()  ·  tools/vtint.py",limit:"거부는 보호가 아니다. 이 입력들은 여전히 보호되지 않는다. 지원하려면 call [reg+disp] 계측과 PIE 재배치 처리를 새로 만들어야 한다."}
+  where:"tools/bitcover.py  analyze()  ·  tools/vrewriter.py  check_supported()  ·  tools/vtint.py",limit:"거부는 보호가 아니다. 이 입력들은 여전히 보호되지 않는다. 지원하려면 call [reg+disp] 계측과 PIE 재배치 처리를 새로 만들어야 한다."},
+ r5:{feat:"vtsec 의 4KB 페이지마다 선두 8바이트에 ID 를 쓴다. vtable 그룹이 페이지 경계에 걸치게 되면 남은 칸을 0 으로 채우고 다음 페이지에서 시작한다.",
+  why:"ID 검사는 'vptr 가 속한 4KB 페이지의 첫 8바이트'(vptr & ~0xFFF)를 ID 와 비교한다. 예전에는 vtsec 맨 앞에만 ID 를 써서, vtable 이 많아 vtsec 이 4KB 를 넘으면 둘째 페이지부터 있는 진짜 vtable 이 모두 ID 검사에 걸렸다. 원논문도 페이지마다 ID 를 둔다.",
+  how:["vtsec 첫 8바이트에 ID.","그룹을 차례로 이어 붙인다.","다음 그룹이 현재 페이지를 넘으면 0 으로 채워 페이지를 끝내고, 새 페이지 선두에 ID 를 다시 쓴 뒤 그룹을 놓는다.","그룹 하나가 4088바이트보다 크면 한 페이지에 못 들어가므로 경고를 출력한다."],
+  codeT:"vtsec 배치 (vtable 201개, 17,840바이트)",code:"0x500000  [ID] vtable vtable ... vtable [0 패딩]\n0x501000  [ID] vtable ... [0 패딩]\n0x502000  [ID] vtable ...\n0x503000  [ID] ...\n0x504000  [ID] ...",
+  check:"fp_many.cpp(vtable 201개)를 재작성해 LIEF 로 vtsec 을 읽어 5페이지 선두가 모두 같은 ID 인지 확인. E5_first, E5_last, E5_all 과 test_build.py A12('vtable 이 있는 모든 페이지에 ID') 통과.",
+  where:"tools/vrewriter.py  rewrite() 1단계",limit:"그룹 하나가 4088바이트를 넘는 클래스(가상 함수 약 500개 이상)는 둘째 페이지의 주소점이 ID 검사를 통과하지 못한다."},
+ r3:{feat:"트램펄린이 검사 함수를 부르기 전에 caller-saved 레지스터 9개(rax, rcx, rdx, rsi, rdi, r8~r11)와 플래그를 모두 저장하고, 끝난 뒤 복원한다. 스택은 호출 지점 아래 128바이트를 건너뛰고 16바이트로 정렬한다.",
+  why:"x86-64 리눅스 호출 규약(System V)에서 호출된 함수는 이 9개 레지스터를 보존하지 않아도 된다. 검사 함수는 C 로 작성돼 있어 이 레지스터를 자유롭게 쓴다. 그런데 원래 코드는 윈도우 앞에서 rax 에 this 를 넣어 두고 call 직전에 다시 쓴다. 12주차 트램펄린은 base 레지스터 하나만 저장해서, R6 으로 delete p 지점이 계측되자 this 가 망가져 크래시가 났다.",
+  how:["원래 base load 실행 (vptr 를 레지스터에 읽음).","lea rsp,[rsp-128]: 함수가 스택 아래에 임시로 둔 값(red zone)을 덮지 않도록 건너뜀.","pushfq 와 push 9번으로 플래그·레지스터 저장.","rbp 에 현재 rsp 를 보관하고 and rsp,-16 으로 정렬. 호출 규약이 call 시점의 16바이트 정렬을 요구하기 때문.","rdi = vptr 로 __vtint_check 호출. 공격이면 내부에서 종료 99.","rsp 복원 → pop 9번 → popfq → rsp 원위치 → 원래 [add +] slot load → 원래 위치로 jmp."],
+  codeT:"트램펄린 (수정 후)",code:"mov rdx,[rax]            ; 원래 base load\nlea rsp,[rsp-128]\npushfq\npush rax..r11  (9개)\npush rbp\nmov rdi,rdx              ; 검사할 vptr\nmov rbp,rsp\nand rsp,-16\nmovabs rax,__vtint_check\ncall rax\nmov rsp,rbp\npop rbp\npop r11..rax\npopfq\nlea rsp,[rsp+128]\nadd rdx,0x30             ; 원래 add\nmov rdx,[rdx]            ; 원래 slot load\njmp <원래 다음 명령>",
+  check:"R6 만 적용하고 트램펄린은 그대로 둔 빌드로 N_vdtor 크래시(Segmentation fault)를 직접 재현했다. R3 적용 후 N_vdtor, N_args 정상, K_heap_vdtor, K_heap_args 는 READONLY 탐지.",
+  where:"tools/vrewriter.py  build_trampoline()",limit:"검사 한 번에 push 11번·pop 11번과 정렬 명령이 더해진다. 예비 측정에서 가상 호출 1회당 약 2.7ns → 15ns(빠른 경로 포함)."},
+ r2:{feat:"maps 를 담던 64KB 지역 배열을 512바이트 버퍼로 줄였다. 한 번에 다 읽는 대신 여러 번 나눠 읽는다(R9 와 같은 코드).",
+  why:"검사 함수는 가상 호출이 일어나는 어느 스레드에서든 실행된다. 스레드마다 스택 크기가 정해져 있고 64KB 짜리도 흔하다. 12주차 검사 함수는 시작하자마자 지역 변수로 64KB 를 잡아서, 그런 스레드에서는 스택 끝을 넘어 크래시가 났다(스택 확인 명령 orq $0x0,(%rsp) 지점).",
+  how:["지역 변수는 512바이트 버퍼와 줄 파서 상태(수십 바이트)뿐이다.","버퍼가 차면 처리하고 다시 read 한다.","정상 호출은 대부분 빠른 경로(R10)라 버퍼를 아예 쓰지 않는다."],
+  codeT:"버퍼 선언 (12주차 → 13주차)",code:"// 12주차\nchar buf[65536];                 // 스택 64KB\n\n// 13주차 scan_maps()\nchar buf[512];                   // 스택 512B\nwhile ((r = read(fd, buf, 512)) > 0)\n    for (k = 0; k < r; k++) 한 글자씩 파싱",
+  check:"N_small_stack(스택 64KB 스레드 4개가 가상 호출 200번씩) 크래시 → 정상. 빠른 경로를 끈 빌드(VTINT_FASTPATH=0)에서도 정상 → 버퍼 크기만으로 해결됨을 확인.",
+  where:"runtime/vtint_check.c  scan_maps()",limit:"스택이 1KB 도 남지 않은 상황은 시험하지 않았다."},
+ r9:{feat:"maps 를 크기 제한 없이 끝까지 읽는 문자 단위 줄 파서(scan_maps). 한 줄이 512바이트 버퍼 경계에서 잘려도 파서 상태가 다음 read 로 이어진다. 원하는 줄을 찾으면 바로 멈춘다.",
+  why:"maps 는 메모리 영역 하나당 한 줄(약 50~100바이트)이다. mmap 을 많이 쓰는 프로그램은 수천 줄이 되어 64KB 를 넘는다. 12주차 코드는 64KB 이후를 버려서, 그 뒤에 적힌 영역 안의 vtable 을 '매핑 없음' 으로 보고 차단했다.",
+  how:["한 줄은 '시작-끝 권한 오프셋 장치 inode 경로' 형식이다.","파서가 지금 몇 번째 칸을 읽는 중인지 기억하며 한 글자씩 처리한다(시작 주소 → '-' → 끝 주소 → 권한 4글자 → … → 줄바꿈).","줄바꿈을 만나면 그 줄의 [시작, 끝) 에 vptr 가 들어가는지 본다.","vptr 의 줄과 검사 루틴 자신의 줄(R11 용)을 둘 다 찾으면 읽기를 멈춘다."],
+  codeT:"maps 한 줄 형식 (값은 예시)",code:"00500000-00505000 r--p 00005000 08:01 7654321   /work/out/w13_hardened\n└ 시작 ┘ └ 끝 ┘ 권한  오프셋   장치  inode     경로\n\n파서 상태: 0 시작 → 1 끝 → 2 권한 → 3 오프셋 → 4 장치 → 5 inode → 6 경로(무시)",
+  check:"단위 테스트 C14_big_maps(영역 3000개를 만든 뒤 앞서 만든 정상 vtable 페이지 검사) READONLY 오탐 → 통과. N_many_maps 통과.",
+  where:"runtime/vtint_check.c  scan_maps(), lp_reset(), lp_take()",limit:"maps 가 길수록 vtsec 밖 vtable 검사는 느려진다(빠른 경로를 타지 않는 호출만 해당)."},
+ r10:{feat:"검사 루틴 맨 앞에 vtsec 범위 검사(빠른 경로)를 넣었다. VRewriter 가 검사 코드를 컴파일할 때 -DVTSEC_START, -DVTSEC_END 로 범위를 넣는다. 범위 밖인데 maps 를 못 열면 차단하고 region=[maps-unavailable] 로 이유를 구분한다.",
+  why:"12주차 검사 루틴은 모든 호출에서 maps 를 열었다. fd 가 바닥나거나 /proc 이 없는 환경(chroot, 샌드박스)에서는 open 이 실패해 정상 호출까지 '매핑 없음' 으로 차단했다. 또 호출마다 open·read·close 시스템 콜을 해서 매우 느렸다.",
+  how:["vptr 가 [VTSEC_START, VTSEC_END) 안인지 비교한다(정수 비교 2번).","안이면 페이지 선두 8바이트만 ID 와 비교하고 끝. vtsec 은 VRewriter 가 R 권한으로만 만든 영역이라 쓰기 불가가 보장되므로 READONLY 확인이 필요 없다.","밖이면 maps 를 읽는다(R9). 열기에 실패하면 쓰기 여부를 알 수 없으므로 차단(fail-closed)."],
+  codeT:"검사 루틴 앞부분",code:"void __vtint_check(u64 vtbl) {\n    if (vtbl >= VTSEC_START && vtbl < VTSEC_END) {      // 빠른 경로\n        if (*(u64*)(vtbl & ~0xFFF) == VTINT_ID) return;\n        detected(\"ID\", vtbl, \"vtsec\");\n    }\n    if (!scan_maps(vtbl, ...))\n        detected(\"READONLY\", vtbl, \"maps-unavailable\");\n    ...",
+  check:"N_fd_exhausted READONLY 오탐 → 정상. 빠른 경로를 끈 빌드(VTINT_FASTPATH=0)에서는 여전히 maps-unavailable 로 차단 → 빠른 경로가 해결한 것을 확인. 예비 측정 가상 호출 1회당: maps 경로 약 6,200ns, 빠른 경로 약 15ns.",
+  where:"runtime/vtint_check.c  __vtint_check() 앞부분  ·  tools/vrewriter.py  build_check_blob()",limit:"vtsec 밖 vtable(라이브러리 등)을 쓰는 호출은 여전히 maps 가 필요하다. fd 가 바닥난 상태에서 그런 호출은 차단된다(의도한 정책)."},
+ r11:{feat:"원논문 V-F 의 페일세이프를 넣었다. ID 가 맞지 않아도, vptr 가 가리키는 곳이 '이 실행 파일이 아닌 다른 파일(.so)'의 읽기 전용 매핑이면 통과시킨다.",
+  why:"VTint 는 실행 파일만 재작성한다. libstdc++ 같은 라이브러리의 vtable 은 옮겨지지 않아 ID 가 없다. R6 으로 e.what()(slot 2) 호출에도 검사가 붙자 라이브러리가 만든 예외 객체의 정상 호출이 ID 검사에 걸렸다. 원논문은 '보호되지 않은 모듈의 vtable 에는 읽기 전용 검사만 적용한다'고 정해 두었다.",
+  how:["maps 를 읽을 때 각 줄의 장치 번호(dev)와 inode 도 기록한다.","검사 루틴 자신의 주소(&__vtint_check)가 들어 있는 매핑 = 보호된 실행 파일.","ID 가 틀렸을 때 vptr 의 매핑이 inode≠0(파일에서 올라온 매핑)이고 실행 파일과 dev·inode 가 다르면 통과.","익명 매핑(힙, mmap 으로 만든 영역, inode=0)과 실행 파일 자신의 영역은 그대로 ID 탐지.","READONLY 검사는 면제하지 않는다. 쓰기 가능하면 라이브러리여도 탐지."],
+  codeT:"maps 줄과 판정 (주소·inode 값은 예시)",code:"7f..-7f.. r--p 001c0000 08:01 1234567  /usr/lib/x86_64-linux-gnu/libstdc++.so.6\n          → 다른 파일, 읽기 전용 → ID 면제 (통과)\n00500000-00505000 r--p 00005000 08:01 7654321  /work/out/w13_hardened\n          → 실행 파일 자신 → ID 필수\n7f..-7f.. r--p 00000000 00:00 0\n          → 익명 매핑 → ID 필수 (K_ro 공격은 여기서 탐지)",
+  check:"페일세이프를 끈 빌드(VTINT_FAILSAFE=0)에서는 N_lib_object 가 ID 오탐, 켜면 정상 'LIB WHAT'. K_ro_slot0(익명 r--p 가짜 vtable)과 단위 테스트 C6(.rodata), C7(코드 영역)은 계속 ID 탐지.",
+  where:"runtime/vtint_check.c  scan_maps(), __vtint_check() 마지막 부분",limit:"공격자가 라이브러리 안의 읽기 전용 데이터를 가짜 vtable 로 쓰면 ID 가 면제되어 통과한다. 원논문 V-F 도 같은 설계라 원논문과 같은 한계다."}
 };
 
 // 장면별 용어 풀이: 그 장면의 상자·단계·설명에 나오는 말을 장면 안에서 바로 설명
@@ -301,23 +338,6 @@ const G={
   [".rodata","컴파일러가 상수와 진짜 vtable 을 넣는 읽기 전용 영역. 경계 사례는 여기 있는 '함수 포인터 배열'(vtable 이 아님)로 vptr 를 덮는다."],
   ["READONLY 검사 · ID 검사","VTint 의 두 검사. READONLY: vptr 가 가리키는 곳이 쓰기 가능하면 차단. ID: 그곳이 속한 4KB 페이지의 첫 8바이트가 VTint 가 심어 둔 난수(ID)가 아니면 차단."],
   ["종료 코드 0 / 66 / 99","테스트가 결과를 구분하는 값. 0 = 정상 종료, 66 = 공격자 함수가 실행됨(HIJACKED), 99 = VTint 가 탐지하고 프로세스를 끝냄."]],
- r6:[
-  ["slot","vtable 의 칸 번호. 클래스에 선언한 첫 가상 함수가 slot 0, 두 번째가 slot 1. slot k 의 주소는 'vtable 시작 + 8×k'."],
-  ["base load","mov rax,[rax] — 객체에서 vptr(=vtable 주소)를 레지스터로 읽는 명령."],
-  ["add rax,0x8","slot 1 의 오프셋(8바이트)을 더하는 명령. slot 0 은 더할 게 없어서 이 명령이 없다. 12주차 BitCover 는 이 명령이 끼면 가상 호출로 보지 못했다."],
-  ["slot load","mov rdx,[rax] — vtable 의 해당 칸에서 실제 함수 주소를 읽는 명령. 그 다음 call rdx 로 호출한다."],
-  ["윈도우","base load 부터 slot load 까지의 명령 묶음. VRewriter 가 이 구간을 'jmp 트램펄린' 으로 바꿔 친다."],
-  ["트램펄린","0x600000 에 새로 넣은 짧은 코드. 원래 명령(base load)을 실행하고, 검사 함수를 부르고, 나머지 원래 명령(add, slot load)을 실행한 뒤 원래 자리로 돌아간다."],
-  ["계측 / 미탐","계측 = 가상 호출 지점에 검사를 끼워 넣는 것. 미탐 = 공격인데 탐지하지 못한 것. 계측이 안 된 호출은 항상 미탐이 된다."],
-  ["사본 vtable (K 테스트)","진짜 vtable 의 내용을 힙에 그대로 복사한 것. 내용이 같아서 보호 전에는 정상 실행되지만, 쓰기 가능한 힙에 있으므로 검사가 붙어 있으면 반드시 걸려야 한다. 검사가 붙었는지 확인하는 용도."]],
- r3:[
-  ["레지스터 rax · rdx …","CPU 안의 64비트 저장 칸 16개(rax, rbx, rcx, rdx, rsi, rdi, rbp, rsp, r8~r15). 기계어는 값을 여기에 넣고 계산한다."],
-  ["this","멤버 함수를 부를 때 넘기는 '대상 객체의 주소'. x86-64 리눅스에서는 첫 번째 인자라 rdi 로 넘긴다. 이 코드는 rax 에 잠시 두었다가 call 직전에 rdi 로 옮긴다."],
-  ["delete p · 가상 소멸자","delete p 는 p 가 가리키는 객체의 소멸자를 가상 호출로 부른다. 그래서 일반 가상 함수와 같은 방식으로 계측된다."],
-  ["caller-saved 레지스터","호출 규약(System V)상 '불린 함수가 마음대로 바꿔도 되는' 레지스터 9개(rax, rcx, rdx, rsi, rdi, r8~r11). 값을 지키고 싶으면 부르는 쪽이 저장해야 한다."],
-  ["__vtint_check","검사 함수. C 로 작성돼 있어 컴파일러가 위 9개 레지스터를 자유롭게 쓴다. 그래서 트램펄린이 미리 저장해야 한다."],
-  ["pushfq / 플래그","플래그 = 직전 비교·연산 결과(같다, 크다 등)를 담은 CPU 상태. pushfq/popfq 로 저장·복원해 원래 코드의 조건 분기가 바뀌지 않게 한다."],
-  ["SIGSEGV","잘못된 메모리 주소에 접근했을 때 운영체제가 프로그램을 강제로 끝내는 신호(Segmentation fault)."]],
  r4:[
   ["다중 상속","부모 클래스가 여러 개인 경우. 예: struct M3 : PA, PB, PC. M3 객체 안에 PA·PB·PC 부분이 차례로 들어 있다."],
   ["2·3차 vptr","다중 상속 객체에는 부모마다 vptr 가 있다. 첫 부모(PA) 부분 것이 1차, PB 부분 것이 2차, PC 부분 것이 3차. PB* 로 호출하면 2차 vptr 를 쓴다."],
@@ -335,6 +355,35 @@ const G={
   ["vbase offset","가상 상속 vtable 에만 있는 칸. 'VD 객체 안에서 VB 부분이 몇 바이트 뒤에 있는지'를 적는다(여기서는 0x10). offset-to-top 보다 앞, 즉 _ZTV2VD 의 맨 앞(+0x00)에 있다."],
   ["vptr[-24]","VD* 를 VB* 로 바꾸는 코드가 'vptr 에서 24바이트 앞' 의 값을 읽는다. 주소점이 +0x18 이므로 24바이트 앞은 +0x00, 바로 vbase offset 칸이다. 이 칸이 복사되지 않으면 엉뚱한 값을 더하게 된다."],
   ["VTT (_ZTT2VD)","가상 상속 클래스를 생성하는 도중에 쓸 vtable 주소 7개를 모아 둔 데이터 표. 코드가 아니라 데이터라서 BitCover 가 데이터 칸까지 찾아 새 주소로 바꿔야 한다."]],
+ r6:[
+  ["slot","vtable 의 칸 번호. 클래스에 선언한 첫 가상 함수가 slot 0, 두 번째가 slot 1. slot k 의 주소는 'vtable 시작 + 8×k'."],
+  ["base load","mov rax,[rax] — 객체에서 vptr(=vtable 주소)를 레지스터로 읽는 명령."],
+  ["add rax,0x8","slot 1 의 오프셋(8바이트)을 더하는 명령. slot 0 은 더할 게 없어서 이 명령이 없다. 12주차 BitCover 는 이 명령이 끼면 가상 호출로 보지 못했다."],
+  ["slot load","mov rdx,[rax] — vtable 의 해당 칸에서 실제 함수 주소를 읽는 명령. 그 다음 call rdx 로 호출한다."],
+  ["윈도우","base load 부터 slot load 까지의 명령 묶음. VRewriter 가 이 구간을 'jmp 트램펄린' 으로 바꿔 친다."],
+  ["트램펄린","0x600000 에 새로 넣은 짧은 코드. 원래 명령(base load)을 실행하고, 검사 함수를 부르고, 나머지 원래 명령(add, slot load)을 실행한 뒤 원래 자리로 돌아간다."],
+  ["계측 / 미탐","계측 = 가상 호출 지점에 검사를 끼워 넣는 것. 미탐 = 공격인데 탐지하지 못한 것. 계측이 안 된 호출은 항상 미탐이 된다."],
+  ["사본 vtable (K 테스트)","진짜 vtable 의 내용을 힙에 그대로 복사한 것. 내용이 같아서 보호 전에는 정상 실행되지만, 쓰기 가능한 힙에 있으므로 검사가 붙어 있으면 반드시 걸려야 한다. 검사가 붙었는지 확인하는 용도."]],
+ r7:[
+  ["인자 레지스터","x86-64 리눅스는 함수 인자를 rdi, rsi, rdx, rcx, r8, r9 순서로 레지스터에 넣어 넘긴다. 멤버 함수는 this 가 첫 번째(rdi)라 sum6 의 인자 5개는 rsi~r9 에 들어간다."],
+  ["r10","인자 레지스터와 겹치지 않는 레지스터. g++ 가 인자를 채우는 동안 함수 주소를 여기에 보관해 둔다."],
+  ["역추적","call 명령에서 위쪽(이전 명령) 방향으로 한 줄씩 거슬러 올라가며 slot load 를 찾는 것."],
+  ["BACKTRACK = 64","역추적할 최대 명령 수. 12주차는 10, 13주차는 64."],
+  ["regs_access","capstone(디스어셈블러)이 알려 주는 '이 명령이 읽고 쓰는 레지스터 목록'. 중간 명령이 r10 을 바꾸는지 확인하는 데 쓴다."],
+  ["미탐","공격인데 탐지하지 못한 것. 계측이 안 된 호출은 항상 미탐이 된다."]],
+ r8:[
+  [".data","초깃값이 있는 전역 변수가 들어가는 쓰기 가능 영역."],
+  ["상수 초기화 전역 객체","Derived g_static_derived; 처럼 생성자가 상수만 쓰는 전역 객체. 컴파일러가 실행 전에 .data 에 객체 내용을 미리 채워 두고, 실행 중에는 생성자를 부르지 않는다. vptr 도 이때 .data 에 미리 적혀 있다."],
+  ["immediate (코드 상수)","명령 안에 직접 박힌 숫자. 생성자의 mov $0x405638,… 에서 0x405638 이 immediate 다. 12주차에는 이것만 새 vtable 주소로 바꿨다."],
+  ["데이터 패치","코드가 아니라 데이터 영역(.data, .rodata)의 8바이트 칸을 새 주소로 바꾸는 것. 13주차에 추가했다."],
+  ["0x405638 → 0x500478","같은 vtable 의 옛 주소(.rodata)와 새 주소(vtsec). 전역 객체의 vptr 칸을 앞의 값에서 뒤의 값으로 바꾼다."]],
+ r12:[
+  ["-O1 / -O2","컴파일러 최적화 수준. 최적화하면 가상 호출이 call [rax+8] 같은 짧은 형태로 바뀐다. 지원 범위는 최적화 없는 -O0 이다."],
+  ["call [rax+8]","메모리에 적힌 주소로 바로 호출하는 명령(메모리 간접 호출). 함수 주소를 레지스터에 꺼내는 단계가 없어서 지금의 트램펄린 방식으로는 검사를 끼울 수 없다."],
+  ["PIE","실행할 때마다 다른 주소에 올라가는 실행 파일 형식(ELF 헤더 e_type = ET_DYN). VTint 는 고정 주소를 전제로 하므로 처리할 수 없다."],
+  ["BitCover","기계어를 읽어 가상 호출과 vtable 참조를 찾는 단계. 여기서 계측할 수 없는 호출 수를 세어 둔다."],
+  ["종료 코드 3 · 거부","VRewriter 가 보호 바이너리를 만들지 않고 이유를 출력한 뒤 끝내는 것. 보호가 아니라 '보호할 수 없다' 는 알림이다."],
+  ["skip","테스트를 통과도 실패도 아닌 '건너뜀' 으로 기록하는 것. 이 테스트들은 도구가 명시적으로 거부하면 skip 으로 처리하도록 만들어져 있다."]],
  r5:[
   ["4KB 페이지","운영체제가 메모리를 나누는 단위(4096바이트). 주소의 아래 12비트를 0 으로 만들면(vptr & ~0xFFF) 그 주소가 속한 페이지의 시작이 된다."],
   ["페이지 선두 8바이트","ID 검사는 vptr 가 속한 페이지의 맨 앞 8바이트를 읽어 ID 와 비교한다. vtable 이 페이지 중간에 있어도 그 페이지 맨 앞만 본다."],
@@ -342,34 +391,43 @@ const G={
   ["vtsec 1쪽 · 2쪽 · 3쪽","vtsec 의 첫째·둘째·셋째 4KB 페이지. vtable 이 201개면 약 17.8KB 라 5쪽까지 쓴다."],
   ["0 패딩","다음 vtable 이 페이지 경계를 넘게 되면, 남은 칸을 0 으로 채우고 다음 페이지에서 새로 시작한다. 그래야 새 페이지 맨 앞에 ID 를 쓸 수 있다."],
   ["Big<0>","테스트 프로그램 fp_many.cpp 의 클래스. 템플릿으로 Big<0>~Big<199> 를 만들어 vtable 을 200개 이상 생기게 한다."]],
- r8:[
-  [".data","초깃값이 있는 전역 변수가 들어가는 쓰기 가능 영역."],
-  ["상수 초기화 전역 객체","Derived g_static_derived; 처럼 생성자가 상수만 쓰는 전역 객체. 컴파일러가 실행 전에 .data 에 객체 내용을 미리 채워 두고, 실행 중에는 생성자를 부르지 않는다. vptr 도 이때 .data 에 미리 적혀 있다."],
-  ["immediate (코드 상수)","명령 안에 직접 박힌 숫자. 생성자의 mov $0x405638,… 에서 0x405638 이 immediate 다. 12주차에는 이것만 새 vtable 주소로 바꿨다."],
-  ["데이터 패치","코드가 아니라 데이터 영역(.data, .rodata)의 8바이트 칸을 새 주소로 바꾸는 것. 13주차에 추가했다."],
-  ["0x405638 → 0x500478","같은 vtable 의 옛 주소(.rodata)와 새 주소(vtsec). 전역 객체의 vptr 칸을 앞의 값에서 뒤의 값으로 바꾼다."]],
+ r3:[
+  ["레지스터 rax · rdx …","CPU 안의 64비트 저장 칸 16개(rax, rbx, rcx, rdx, rsi, rdi, rbp, rsp, r8~r15). 기계어는 값을 여기에 넣고 계산한다."],
+  ["this","멤버 함수를 부를 때 넘기는 '대상 객체의 주소'. x86-64 리눅스에서는 첫 번째 인자라 rdi 로 넘긴다. 이 코드는 rax 에 잠시 두었다가 call 직전에 rdi 로 옮긴다."],
+  ["delete p · 가상 소멸자","delete p 는 p 가 가리키는 객체의 소멸자를 가상 호출로 부른다. 그래서 일반 가상 함수와 같은 방식으로 계측된다."],
+  ["caller-saved 레지스터","호출 규약(System V)상 '불린 함수가 마음대로 바꿔도 되는' 레지스터 9개(rax, rcx, rdx, rsi, rdi, r8~r11). 값을 지키고 싶으면 부르는 쪽이 저장해야 한다."],
+  ["__vtint_check","검사 함수. C 로 작성돼 있어 컴파일러가 위 9개 레지스터를 자유롭게 쓴다. 그래서 트램펄린이 미리 저장해야 한다."],
+  ["pushfq / 플래그","플래그 = 직전 비교·연산 결과(같다, 크다 등)를 담은 CPU 상태. pushfq/popfq 로 저장·복원해 원래 코드의 조건 분기가 바뀌지 않게 한다."],
+  ["SIGSEGV","잘못된 메모리 주소에 접근했을 때 운영체제가 프로그램을 강제로 끝내는 신호(Segmentation fault)."]],
  r2:[
-  ["/proc/self/maps","리눅스가 제공하는 가상 파일. 현재 프로세스의 메모리 영역마다 '시작-끝 주소, 권한(rwxp), 파일' 이 한 줄씩 적혀 있다. READONLY 검사는 여기서 vptr 가 속한 줄을 찾아 권한을 본다."],
-  ["스택 · 64KB 스레드","스택 = 함수의 지역 변수가 놓이는 메모리. 스레드마다 크기가 정해져 있다. 예전 검사 함수는 지역 변수로 64KB 배열을 잡아서, 스택이 64KB 인 스레드에서는 넘쳐 크래시가 났다."],
-  ["fd (파일 디스크립터)","프로세스가 연 파일마다 주는 번호. 열 수 있는 개수에 상한이 있어서, 다 쓰면 maps 파일을 열 수 없다."],
-  ["버퍼 512B 반복 읽기","maps 를 512바이트씩 여러 번 읽으며 한 글자씩 처리한다. 스택을 1KB 미만만 쓰고, maps 가 아무리 커도 끝까지 읽는다."],
-  ["빠른 경로","vptr 가 vtsec(0x500000 ~ 끝) 안이면 maps 를 읽지 않고 ID 만 비교하는 것. vtsec 은 VRewriter 가 읽기 전용으로 만든 영역이라 쓰기 여부를 확인할 필요가 없다."],
-  ["시스템 콜","프로그램이 운영체제에 일을 부탁하는 호출(open, read 등). 시간이 많이 든다. 빠른 경로에서는 0번 쓴다."],
-  ["fail-closed","판단할 수 없을 때 '통과' 대신 '차단' 을 택하는 정책. maps 를 못 열었는데 vptr 가 vtsec 밖이면 차단한다."]],
+  ["스택","함수의 지역 변수가 놓이는 메모리. 함수가 끝나면 비워진다."],
+  ["스레드 스택 크기","스레드마다 스택 크기가 정해져 있다. pthread_attr_setstacksize 로 64KB 처럼 작게 만들 수 있다. N_small_stack 이 이렇게 만든다."],
+  ["지역 배열 64KB","12주차 검사 함수의 char buf[65536]. 함수가 시작될 때 스택에서 64KB 를 한꺼번에 차지한다."],
+  ["스택 끝 확인 (orq $0x0,(%rsp))","큰 지역 변수를 잡을 때 컴파일러가 넣는 명령. 새로 쓸 스택 위치를 실제로 건드려 보는데, 스택 끝을 넘으면 여기서 SIGSEGV 가 난다."],
+  ["버퍼","읽은 데이터를 잠시 담는 메모리. 13주차는 512바이트."],
+  ["SIGSEGV","잘못된 메모리 주소에 접근했을 때 운영체제가 프로그램을 강제로 끝내는 신호(Segmentation fault)."]],
+ r9:[
+  ["/proc/self/maps","리눅스가 제공하는 가상 파일. 현재 프로세스의 메모리 영역이 한 줄에 하나씩 적혀 있다."],
+  ["매핑 (메모리 영역)","주소 범위 하나와 그 권한. 실행 파일의 각 부분, 힙, 스택, 라이브러리, mmap 으로 만든 영역이 각각 하나의 매핑이다."],
+  ["mmap","운영체제에 새 메모리 영역을 달라고 하는 시스템 콜. 3000번 부르면 maps 에 줄이 수천 개 생긴다."],
+  ["EOF","파일의 끝. read 가 0 을 돌려주면 EOF 다."],
+  ["줄 파서 (상태 기계)","지금 줄의 몇 번째 칸을 읽고 있는지를 기억하는 변수를 두고, 한 글자씩 받아 처리하는 방식. 데이터가 여러 번에 나눠 들어와도 이어서 처리할 수 있다."],
+  ["region=[unmapped]","검사 루틴이 vptr 가 들어 있는 줄을 찾지 못했다는 뜻. 12주차에서는 maps 가 잘려서 이렇게 나왔다."]],
+ r10:[
+  ["fd (파일 디스크립터)","프로세스가 연 파일마다 운영체제가 주는 번호. 열 수 있는 개수에 상한이 있다."],
+  ["RLIMIT_NOFILE","한 프로세스가 동시에 열 수 있는 파일 수의 상한. N_fd_exhausted 는 이를 32 로 낮추고 /dev/null 을 반복해서 열어 모두 쓴다."],
+  ["빠른 경로","vptr 가 vtsec 안이면 maps 를 읽지 않고 ID 만 비교하는 것. 정상 프로그램의 가상 호출은 거의 모두 이 경로다."],
+  ["VTSEC_START / VTSEC_END","vtsec 의 시작·끝 주소. VRewriter 가 검사 코드를 컴파일할 때 숫자로 넣어 준다(예: 0x500000 ~ 0x500470)."],
+  ["시스템 콜","프로그램이 운영체제에 일을 부탁하는 호출(open, read, close 등). 일반 명령보다 수백 배 느리다."],
+  ["fail-closed","판단할 수 없을 때 '통과' 대신 '차단' 을 택하는 정책."],
+  ["region=[maps-unavailable]","maps 를 열 수 없어서 차단했다는 뜻. 13주차에 '매핑 없음(unmapped)' 과 구분하려고 새로 만든 표시."]],
  r11:[
   ["e.what()","C++ 예외 객체의 메시지를 돌려주는 가상 함수. std::runtime_error 객체는 libstdc++ 가 만들기 때문에 vtable 도 libstdc++ 안에 있다."],
   ["libstdc++.so","C++ 표준 라이브러리 파일. 프로그램과 별도 파일이고, VTint 는 이 파일을 재작성하지 않는다. 그래서 그 안의 vtable 에는 ID 가 없다."],
   ["모듈","실행 파일 하나 또는 공유 라이브러리(.so) 하나. 원논문은 'VTint 로 보호된 모듈인가' 를 따진다."],
   ["페일세이프 (원논문 V-F)","보호되지 않은 모듈의 vtable 이면 ID 를 요구하지 않고 읽기 전용 여부만 보는 규칙. 이게 없으면 라이브러리를 쓰는 정상 호출이 모두 차단된다."],
   ["dev · inode","maps 각 줄에 적힌 '어느 저장 장치의 몇 번 파일인지' 정보. 두 매핑의 dev·inode 가 같으면 같은 파일이다. 이 값으로 '실행 파일 자신인지, 다른 .so 인지' 를 구분한다."],
-  ["익명 매핑","파일과 연결되지 않은 메모리(힙, mmap 으로 만든 영역). inode 가 0 이다. 공격자가 만든 가짜 vtable 은 여기 있으므로 계속 ID 를 요구한다."]],
- r12:[
-  ["-O1 / -O2","컴파일러 최적화 수준. 최적화하면 가상 호출이 call [rax+8] 같은 짧은 형태로 바뀐다. 지원 범위는 최적화 없는 -O0 이다."],
-  ["call [rax+8]","메모리에 적힌 주소로 바로 호출하는 명령(메모리 간접 호출). 함수 주소를 레지스터에 꺼내는 단계가 없어서 지금의 트램펄린 방식으로는 검사를 끼울 수 없다."],
-  ["PIE","실행할 때마다 다른 주소에 올라가는 실행 파일 형식(ELF 헤더 e_type = ET_DYN). VTint 는 고정 주소를 전제로 하므로 처리할 수 없다."],
-  ["BitCover","기계어를 읽어 가상 호출과 vtable 참조를 찾는 단계. 여기서 계측할 수 없는 호출 수를 세어 둔다."],
-  ["종료 코드 3 · 거부","VRewriter 가 보호 바이너리를 만들지 않고 이유를 출력한 뒤 끝내는 것. 보호가 아니라 '보호할 수 없다' 는 알림이다."],
-  ["skip","테스트를 통과도 실패도 아닌 '건너뜀' 으로 기록하는 것. 이 테스트들은 도구가 명시적으로 거부하면 skip 으로 처리하도록 만들어져 있다."]]
+  ["익명 매핑","파일과 연결되지 않은 메모리(힙, mmap 으로 만든 영역). inode 가 0 이다. 공격자가 만든 가짜 vtable 은 여기 있으므로 계속 ID 를 요구한다."]]
 };
 
 const $=id=>document.getElementById(id);
@@ -378,7 +436,8 @@ let cur=0,mode="b",step=-1,timer=null,nodeEls={};
 const reduce=matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 $("bars").innerHTML=BARS.map(([n,b,a,t,x])=>`<div class="bar"><span>${n}</span><div class="track"><i class="b" style="width:${b/t*100}%"></i><i class="a" style="width:${a/t*100}%"></i></div><b>${b} → ${a}${x?" "+x:""}</b></div>`).join("");
-$("scenes").innerHTML=S.map((s,i)=>`<button role="tab" data-i="${i}" aria-pressed="false">${s.tag}</button>`).join("");
+const STAGES=["기준","① PEParser","② BitCover","③ 입력 검사","④ VRewriter","⑤ 검사 루틴"];
+$("scenes").innerHTML=STAGES.map((n,st)=>`<div class="grp"><span>${n}</span><div>`+S.map((s,i)=>s.stage===st?`<button role="tab" data-i="${i}" aria-pressed="false">${s.tag}</button>`:"").join("")+`</div></div>`).join("");
 document.querySelector("#sum tbody").innerHTML=S.map(s=>`<tr><td data-l="장면">${s.tag}</td><td data-l="대표 테스트">${s.tests}</td><td data-l="수정 전" class="${s.id==="fixed"?"":"bad"}">${s.b.sum}</td><td data-l="수정 후" class="good">${s.a.sum}</td><td data-l="고친 곳">${s.file}</td></tr>`).join("");
 
 function nodeDef(s,k){const base=s.nodes[k],o=(s[mode].nodes||{})[k];const d=o?[o[0],o[1],o[2],base[3],base[4]]:base;return d}
@@ -396,7 +455,7 @@ function build(){
     stage.appendChild(el);nodeEls[k]=el;
   }
   $("sTitle").textContent=s.title;
-  $("sMeta").innerHTML=`대표 테스트 <code>${s.tests}</code> · 고친 곳 <code>${s.file}</code>`;
+  $("sMeta").innerHTML=`단계 <code>${STAGES[s.stage]}</code> · 대표 테스트 <code>${s.tests}</code> · 고친 곳 <code>${s.file}</code>`;
   $("sWhy").textContent=s.why;
   const g=G[s.id]||[];
   $("sTerms").innerHTML=g.map(()=>"<div><dt></dt><dd></dd></div>").join("");
@@ -452,7 +511,7 @@ $("replay").addEventListener("click",()=>go(cur));
 document.addEventListener("keydown",e=>{if(e.target.closest&&e.target.closest("input,textarea"))return;if(e.key==="ArrowRight")go(cur+1,"b");if(e.key==="ArrowLeft")go(cur-1,"b")});
 const ro=new ResizeObserver(()=>{if(step>=0)render()});ro.observe(stage);
 const mo=new MutationObserver(()=>render());mo.observe(document.documentElement,{attributes:true,attributeFilter:["data-theme"]});
-go(1,"b");
+go(0,"b");
 }
 </script>
 </body>
