@@ -10,6 +10,6 @@ __pycache__/
 *.bin
 *.elf
 
-# 테스트 결과 (test.sh 가 생성)
-/results/
+# 테스트 실행 시 자동 생성되는 결과 (보관용은 results/<이름>/ 에 커밋)
+/results/local/
 .pytest_cache/

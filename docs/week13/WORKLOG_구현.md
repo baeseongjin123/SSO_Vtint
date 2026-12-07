@@ -29,12 +29,12 @@
 
 - 명령 (PowerShell, 저장소 루트):
   ```powershell
-  docker run --rm --cap-add=SYS_PTRACE --security-opt seccomp=unconfined -v "${PWD}:/work" vtint-env bash -lc "./test.sh -q -rf"
+  docker run --rm --cap-add=SYS_PTRACE --security-opt seccomp=unconfined -v "${PWD}:/work" vtint-env bash -lc "bash scripts/test.sh -q -rf"
   ```
 - 결과: **`20 failed, 79 passed in 50.52s`**. 테스트 담당이 11/24에 기록한 결과(79/20)와 같다.
   - 실패 20개 목록이 TEST_SUMMARY.md 1절의 20개와 정확히 같다(E2_multi_base2, E5_first, E5_all, C14_big_maps + 13주차 16개).
   - 고정 사례 3종(D)과 tc1~tc3(F)은 모두 통과.
-- 원본 저장: [`worklog/00_baseline_pytest.txt`](worklog/00_baseline_pytest.txt), [`worklog/00_baseline_week13_results.md`](worklog/00_baseline_week13_results.md)
+- 원본 저장: [`worklog/00_baseline_pytest.txt`](../../results/week13_worklog/00_baseline_pytest.txt), [`worklog/00_baseline_week13_results.md`](../../results/week13_worklog/00_baseline_week13_results.md)
 - 개발 중 빠른 반복은 WSL Ubuntu-22.04(g++ 11.4, LIEF 0.15.1, capstone 5.0.1 — Docker와 같은 버전)에서 하고, **판정용 결과는 항상 Docker에서** 다시 돌렸다.
 
 ## 2단계. 반례 분류 검토와 원논문 절 확인
@@ -59,7 +59,7 @@ COUNTEREXAMPLES.md의 분류(BUG 10 / SCOPE 3 / PAPER 1)를 원논문(week11 `03
 
 - **원인 확인**: `-O1` 빌드를 objdump로 보면 가상 호출이 `call *(%rax)`, `call *0x8(%rax)` 같은 **메모리 간접 호출**이다. BitCover는 `call reg` 형태만 찾으므로 계측 0개인데 VRewriter는 그대로 성공(종료 0)했다. PIE는 `ET_DYN`이라 vtable 주소가 실행 때 바뀌는데 immediate 패치를 그대로 해서 결과물이 깨졌다.
   - 같은 프로그램의 `-O0` 빌드에는 RIP 상대 호출(`call *__libc_start_main@GOT`) 1개만 있고 `call [reg+disp]`는 0개였다 → `-O0`에서는 오탐 없이 구분 가능.
-- **수정** (`tools/bitcover.py`, `tools/vrewriter.py`, `tools/vtint.py`):
+- **수정** (`src/tools/bitcover.py`, `src/tools/vrewriter.py`, `src/tools/vtint.py`):
   1. BitCover가 `call qword ptr [reg+disp]`(RIP·RSP 기준 제외)를 `unsupported_calls`로 따로 모은다.
   2. `check_supported()` 추가. 다음이면 `UnsupportedInput`을 올리고 **종료 코드 3**으로 거부한다.
      - PIE(`ET_DYN`)
@@ -80,7 +80,7 @@ COUNTEREXAMPLES.md의 분류(BUG 10 / SCOPE 3 / PAPER 1)를 원논문(week11 `03
   - `_ZTV2M3`(0x405460, 0x88B) = `[0][ti][PA쪽 5칸][-16][ti][PB쪽 3칸][-32][ti][PC쪽 3칸]`. 주소점이 0x405470, 0x4054a8, 0x4054d0 세 개인데, 12주차 파서는 offset-to-top ≠ 0 인 곳을 건너뛰어 첫 번째만 후보로 잡았다 → 2·3차 vptr 대입이 패치되지 않아 원래 `.rodata` 주소로 남음 → ID 오탐.
   - `_ZTV2VD`(0x405198, 0xa8B)는 맨 앞 두 칸이 vbase offset(0x10)·offset-to-top(0)이고 typeinfo가 +0x10에 있다. 12주차 파서는 offset-to-top==0 인 +0x08부터 잘라서 **+0x00의 vbase offset 칸이 복사되지 않았다** → vtsec에서 그 자리에 앞 테이블 값이 와서 VD→VB 변환이 엉뚱한 오프셋을 더함 → 크래시.
   - VTT(`_ZTT2VD` 0x405240, 7칸)는 vtable·construction vtable 주소점을 **데이터로** 가진다 → immediate 패치만으로는 못 바꾼다.
-- **수정** (`tools/elfparser.py`, `tools/bitcover.py`, `tools/vrewriter.py`):
+- **수정** (`src/tools/elfparser.py`, `src/tools/bitcover.py`, `src/tools/vrewriter.py`):
   1. 심볼이 있으면 `_ZTV*`, `_ZTC*`의 `st_size`로 **그룹 전체**를 후보로 잡는다. 그룹 안에서 값이 `_ZTI*`(typeinfo) 주소인 칸의 바로 다음을 모두 주소점(`addr_points`)으로 기록한다. 쓰기 가능 섹션(`.data.rel.ro`의 libstdc++ copy relocation)은 제외.
   2. 심볼이 없을 때(strip) 쓰는 기존 스캔에도 "바로 뒤의 `[음수 offset-to-top][같은 typeinfo][코드 포인터]`는 같은 그룹"을 추가했다. (가상 상속의 앞쪽 칸은 심볼 없이는 못 잡는다 → 한계로 기록)
   3. BitCover가 모든 주소점을 참조 대상으로 보고, VRewriter가 그룹을 통째로 vtsec에 복사한 뒤 모든 주소점을 새 주소로 매핑한다.
@@ -106,7 +106,7 @@ COUNTEREXAMPLES.md의 분류(BUG 10 / SCOPE 3 / PAPER 1)를 원논문(week11 `03
 ### 3-3. R5 페이지마다 ID (C5) — `E5_first`, `E5_all`
 
 - **원인**: ID를 vtsec 맨 앞에 한 번만 썼다. 검사 루틴은 `vfptr & ~0xFFF`의 8바이트를 보므로 둘째 페이지 이후 vtable은 ID 불일치.
-- **수정** (`tools/vrewriter.py`): vtable 그룹을 이어 붙이다가 **그룹이 페이지 경계를 넘게 되면 다음 페이지로 패딩하고 그 페이지 선두에 ID를 다시 쓴다.** 그룹 하나가 4088B보다 크면 경고를 남긴다(현실적으로 드묾 → 한계로 기록).
+- **수정** (`src/tools/vrewriter.py`): vtable 그룹을 이어 붙이다가 **그룹이 페이지 경계를 넘게 되면 다음 페이지로 패딩하고 그 페이지 선두에 ID를 다시 쓴다.** 그룹 하나가 4088B보다 크면 경고를 남긴다(현실적으로 드묾 → 한계로 기록).
 - **확인**: `fp_many.cpp`(vtable 201개) 재작성 → vtsec 17,840B = 5페이지, **5페이지 선두 모두 같은 ID** 확인(LIEF로 세그먼트 내용 덤프). `./manyh all` → `SUM 19900` /0.
 
 ### 3-4. R8 데이터 속 vtable 주소 패치 (C8) — `N_static`
@@ -127,7 +127,7 @@ COUNTEREXAMPLES.md의 분류(BUG 10 / SCOPE 3 / PAPER 1)를 원논문(week11 `03
   - R2: `char buf[65536]` — 검사 한 번에 스택 64KB 사용 → 스택 64KB 스레드에서 스택 프로빙 지점(`orq $0x0,(%rsp)`) 크래시.
   - R9: 64KB까지만 읽고 잘라서, maps가 그보다 크면 뒤쪽 매핑을 못 찾아 `unmapped` → READONLY 오탐.
   - R10: `open` 실패(fd 고갈) → 내용 0바이트 → 매핑 없음 → 오탐.
-- **수정** (`runtime/vtint_check.c` 전면 재작성, `tools/vrewriter.py`):
+- **수정** (`src/runtime/vtint_check.c` 전면 재작성, `src/tools/vrewriter.py`):
   1. **512B 버퍼로 EOF까지 반복 읽기 + 문자 단위 줄 파서**(상태 기계). 줄이 버퍼 경계에서 잘려도 상태가 이어지므로 조각 이어 붙이기가 필요 없다. 필요한 매핑을 찾으면 바로 중단. 스택 사용은 1KB 미만, maps 크기 제한 없음.
   2. **빠른 경로**: vfptr이 `[VTSEC_START, VTSEC_END)`(VRewriter가 만든 R 권한 세그먼트) 안이면 maps를 읽지 않고 ID만 본다. VRewriter가 `-DVTSEC_START/-DVTSEC_END`를 넣어 컴파일한다. 정상 가상 호출은 전부 이 경로라 **syscall 0번**.
   3. maps를 못 열면 **fail-closed**(vtsec 밖 vfptr은 `READONLY region=[maps-unavailable]`로 탈락)로 정책을 정하고 메시지를 구분했다.
@@ -160,8 +160,8 @@ COUNTEREXAMPLES.md의 분류(BUG 10 / SCOPE 3 / PAPER 1)를 원논문(week11 `03
   - R3: 트램펄린이 base 레지스터만 저장했다. 검사 함수가 rax·rcx·rdx·rsi·rdi·r8~r11을 덮어쓴다.
 - **R3 재현** (R6·R7만 고치고 트램펄린은 그대로 둔 상태): `N_vdtor` 보호 후 **크래시**(Segmentation fault). `K_heap_slot1/vdtor/args`는 READONLY/99로 바뀜 → 계측은 붙었지만 정상 경로를 깨뜨린다. HANDOFF 문서의 관찰과 같다.
 - **수정**:
-  1. `tools/bitcover.py` — base load와 slot load 사이의 `add base_reg, imm` 한 개를 허용하고, 그 바이트를 slot 쪽에 같이 넣는다. 역추적 범위를 10 → **64**개 명령으로 늘림(그 사이 slot 레지스터를 덮어쓰는 명령이 있으면 지금처럼 거부). 안전장치 두 개를 추가했다: (a) base/slot load가 RIP 상대 주소면 거부(트램펄린으로 옮기면 주소가 틀어짐), (b) 함수 안 직접 분기의 목적지가 윈도우 중간이면 거부.
-  2. `tools/vrewriter.py` `build_trampoline` — 다음 순서로 바꿨다.
+  1. `src/tools/bitcover.py` — base load와 slot load 사이의 `add base_reg, imm` 한 개를 허용하고, 그 바이트를 slot 쪽에 같이 넣는다. 역추적 범위를 10 → **64**개 명령으로 늘림(그 사이 slot 레지스터를 덮어쓰는 명령이 있으면 지금처럼 거부). 안전장치 두 개를 추가했다: (a) base/slot load가 RIP 상대 주소면 거부(트램펄린으로 옮기면 주소가 틀어짐), (b) 함수 안 직접 분기의 목적지가 윈도우 중간이면 거부.
+  2. `src/tools/vrewriter.py` `build_trampoline` — 다음 순서로 바꿨다.
      ```
      <base load>; lea rsp,[rsp-128]        ; red zone 보호 (플래그 불변)
      pushfq; push rax,rcx,rdx,rsi,rdi,r8,r9,r10,r11
@@ -186,7 +186,7 @@ COUNTEREXAMPLES.md의 분류(BUG 10 / SCOPE 3 / PAPER 1)를 원논문(week11 `03
 ### 3-7. R11 라이브러리 vtable 페일세이프 (C11) — `N_lib_object`
 
 - **원인**: R6을 고치면 `e.what()`(slot 2)이 계측되는데, 그 vtable은 libstdc++.so 안(`r--p`)에 있어 ID가 없다 → 오탐. 원논문 **V-F Fail-Safe Check**의 규칙("보호되지 않은 모듈의 vtable은 읽기 전용 검사만")이 없었다.
-- **수정** (`runtime/vtint_check.c`): maps 줄 파서가 dev·inode를 읽는다. 검사 루틴 자신의 주소(`&__vtint_check`)가 든 매핑 = 보호된 실행 파일로 보고, ID가 틀렸을 때 vtbl의 매핑이 **inode≠0(파일 매핑)이면서 다른 파일**이면 통과시킨다. 실행 파일 자신의 `.rodata`, 익명 매핑(힙·mmap)은 그대로 ID로 탈락한다. 원논문은 PEB를 순회해 모듈에 vtsec·ID가 있는지 보는데, 우리는 maps의 파일 정보로 같은 판단을 한다(원논문과의 차이).
+- **수정** (`src/runtime/vtint_check.c`): maps 줄 파서가 dev·inode를 읽는다. 검사 루틴 자신의 주소(`&__vtint_check`)가 든 매핑 = 보호된 실행 파일로 보고, ID가 틀렸을 때 vtbl의 매핑이 **inode≠0(파일 매핑)이면서 다른 파일**이면 통과시킨다. 실행 파일 자신의 `.rodata`, 익명 매핑(힙·mmap)은 그대로 ID로 탈락한다. 원논문은 PEB를 순회해 모듈에 vtsec·ID가 있는지 보는데, 우리는 maps의 파일 정보로 같은 판단을 한다(원논문과의 차이).
   - 비교 실험을 위해 `VTINT_FAILSAFE=0`으로 재작성하면 페일세이프 없이 빌드된다.
 - **결과** (R6·R3 적용 상태에서 켬/끔 비교):
 
@@ -205,11 +205,11 @@ COUNTEREXAMPLES.md의 분류(BUG 10 / SCOPE 3 / PAPER 1)를 원논문(week11 `03
 
 ## 4단계. 전체 재실행과 수정 전·후 비교 (Docker)
 
-- 명령: `docker run --rm --cap-add=SYS_PTRACE --security-opt seccomp=unconfined -v "${PWD}:/work" vtint-env bash -lc "./test.sh -q -rfs"`
-- 결과: **`96 passed, 3 skipped in 51.12s`** (수정 전 `79 passed, 20 failed`). 원본: [`worklog/01_after_pytest.txt`](worklog/01_after_pytest.txt), [`worklog/01_after_week13_results.md`](worklog/01_after_week13_results.md)
-- 저장: `bash tests/save_results.sh week13_after` → [`docs/results/week13_after/`](../results/week13_after/) (`before_after.md`, `week13_results.md`, `pytest_output.txt` = 96 passed / 3 skipped, `env.txt`, `saved_at.txt` = 2026-11-29 12:40 UTC)
-- 고정 사례: `before_after.md`의 victim·tc1~tc3 12줄 모두 기대 일치(O). **`tests/` 아래 파일은 하나도 바꾸지 않았다**(`git status`로 확인: 수정 파일은 `tools/*.py` 4개 + `runtime/vtint_check.c`).
-- 오케스트레이터: `python3 tools/vtint.py demo --build` → "모든 시나리오 기대 결과와 일치 ✔" (보호 전 inject·rodata = HIJACKED/66, 보호 후 READONLY·ID/99)
+- 명령: `docker run --rm --cap-add=SYS_PTRACE --security-opt seccomp=unconfined -v "${PWD}:/work" vtint-env bash -lc "bash scripts/test.sh -q -rfs"`
+- 결과: **`96 passed, 3 skipped in 51.12s`** (수정 전 `79 passed, 20 failed`). 원본: [`worklog/01_after_pytest.txt`](../../results/week13_worklog/01_after_pytest.txt), [`worklog/01_after_week13_results.md`](../../results/week13_worklog/01_after_week13_results.md)
+- 저장: `bash tests/save_results.sh week13_after` → [`results/week13_after/`](../../results/week13_after/) (`before_after.md`, `week13_results.md`, `pytest_output.txt` = 96 passed / 3 skipped, `env.txt`, `saved_at.txt` = 2026-11-29 12:40 UTC)
+- 고정 사례: `before_after.md`의 victim·tc1~tc3 12줄 모두 기대 일치(O). **`tests/` 아래 파일은 하나도 바꾸지 않았다**(`git status`로 확인: 수정 파일은 `src/tools/*.py` 4개 + `src/runtime/vtint_check.c`).
+- 오케스트레이터: `python3 src/tools/vtint.py demo --build` → "모든 시나리오 기대 결과와 일치 ✔" (보호 전 inject·rodata = HIJACKED/66, 보호 후 READONLY·ID/99)
 - 계측 수 비교(원래 코드 `origin/tests`의 bitcover.py vs 수정본, 같은 w13 바이너리):
 
   | | 확정 vtable | 계측된 가상 호출 | vtable 참조(코드) | vtable 참조(데이터) |
@@ -231,7 +231,7 @@ COUNTEREXAMPLES.md의 분류(BUG 10 / SCOPE 3 / PAPER 1)를 원논문(week11 `03
 
 ## 5단계. 14주차 실험 계획과 보고서 초안
 
-- 예비 측정: 가상 호출 1회당 시간 (Docker, `docs/week13/worklog/bench/run.sh`, 원본 [`worklog/02_bench_pilot.txt`](worklog/02_bench_pilot.txt))
+- 예비 측정: 가상 호출 1회당 시간 (Docker, `experiments/pilot_week13/run.sh`, 원본 [`worklog/02_bench_pilot.txt`](../../results/week13_worklog/02_bench_pilot.txt))
 
   | 수준 | 중앙값 (ns) | 비고 |
   |---|---|---|

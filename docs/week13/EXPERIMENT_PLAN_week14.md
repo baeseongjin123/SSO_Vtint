@@ -14,8 +14,8 @@ VTint 검사가 가상 호출 비용을 얼마나 늘리는가, 그리고 13주�
 | 수준 | 만드는 방법 | 의미 |
 |---|---|---|
 | `plain` | 원본 바이너리 | 검사 끔 (기준선) |
-| `fast` | `python3 tools/vrewriter.py plain fast` | 검사 켬 + 빠른 경로 (13주차 기본값) |
-| `slow` | `VTINT_FASTPATH=0 python3 tools/vrewriter.py plain slow` | 검사 켬, 호출마다 `/proc/self/maps` 조회 (12주차 방식과 같은 경로) |
+| `fast` | `python3 src/tools/vrewriter.py plain fast` | 검사 켬 + 빠른 경로 (13주차 기본값) |
+| `slow` | `VTINT_FASTPATH=0 python3 src/tools/vrewriter.py plain slow` | 검사 켬, 호출마다 `/proc/self/maps` 조회 (12주차 방식과 같은 경로) |
 
 빠른 경로 켬/끔 외의 코드는 같다(같은 커밋, 같은 VRewriter).
 
@@ -25,7 +25,7 @@ VTint 검사가 가상 호출 비용을 얼마나 늘리는가, 그리고 13주�
 |---|---|---|
 | **가상 호출 1회당 시간 (ns)** — 주 지표 | 벤치 프로그램이 `clock_gettime(CLOCK_MONOTONIC)`으로 루프 전체 시간을 재고 호출 수로 나눔 | 프로그램 로드·재작성 시간 제외 |
 | 오버헤드 배수 | `fast/plain`, `slow/plain` 중앙값 비 | |
-| 판정 정확도 (보조) | `./test.sh` 통과 수, K 11개 탐지 수, N 19개 오탐 수 | 각 수준에서 탐지 능력이 같은지 확인 (`fast`와 `slow`의 판정이 달라지면 안 됨) |
+| 판정 정확도 (보조) | `bash scripts/test.sh` 통과 수, K 11개 탐지 수, N 19개 오탐 수 | 각 수준에서 탐지 능력이 같은지 확인 (`fast`와 `slow`의 판정이 달라지면 안 됨) |
 | 계측 지점 수 (보조) | VRewriter 메타 `hooked_vcalls` | 측정 대상이 실제로 계측됐는지 확인 |
 
 ## 4. 반복 횟수와 대표값
@@ -38,7 +38,7 @@ VTint 검사가 가상 호출 비용을 얼마나 늘리는가, 그리고 13주�
 
 ## 5. 예비 측정 (13주차, 각 5회·3회)
 
-`docs/week13/worklog/bench/` (벤치 소스·스크립트), 원본 출력 `docs/week13/worklog/02_bench_pilot.txt`
+`experiments/pilot_week13/` (벤치 소스·스크립트), 원본 출력 `results/week13_worklog/02_bench_pilot.txt`
 
 | 수준 | 1회당 시간 (ns, 중앙값) | plain 대비 |
 |---|---|---|
@@ -57,7 +57,7 @@ VTint 검사가 가상 호출 비용을 얼마나 늘리는가, 그리고 13주�
 | 컴파일러 | g++ 11.4.0, `-std=c++17 -O0 -no-pie -fno-pie -fno-devirtualize -fno-devirtualize-speculatively` |
 | 라이브러리 | LIEF 0.15.1, capstone 5.0.1, pyelftools 0.31 |
 | 입력 | `bm <호출 수>` (단일 객체에서 같은 가상 함수 반복 호출) |
-| 실행 명령 | `docker run --rm -v "${PWD}:/work" vtint-env bash docs/week13/worklog/bench/run.sh` (14주차에 30회 반복 + CSV 출력으로 확장) |
+| 실행 명령 | `docker run --rm -v "${PWD}:/work" vtint-env bash experiments/pilot_week13/run.sh` (14주차에 30회 반복 + CSV 출력으로 확장) |
 | 기타 | 측정 중 다른 무거운 프로그램 종료, 노트북은 전원 연결 |
 
 ## 6-1. 테스트 담당 안과의 차이 (팀에서 하나로 정할 것)
@@ -67,7 +67,7 @@ VTint 검사가 가상 호출 비용을 얼마나 늘리는가, 그리고 13주�
 
 ## 7. 14주차에 할 일
 
-1. `run.sh`를 30회 라운드 로빈 + CSV(`level,rep,calls,ns_per_call`) 출력으로 확장하고 `tests/bench/`로 옮긴다.
+1. `run.sh`를 30회 라운드 로빈 + CSV(`level,rep,calls,ns_per_call`) 출력으로 확장하고 `experiments/bench/`로 옮긴다.
 2. 측정 → 중앙값·IQR 표와 상자 그림 1장.
-3. 판정 정확도 보조 지표: `VTINT_FASTPATH=0`으로도 `./test.sh`를 돌려 `fast`와 판정이 같은지 확인 (단, `N_fd_exhausted`는 `slow`에서 fail-closed로 탈락하는 것이 정상 — 13주차 3-5 참고).
+3. 판정 정확도 보조 지표: `VTINT_FASTPATH=0`으로도 `bash scripts/test.sh`를 돌려 `fast`와 판정이 같은지 확인 (단, `N_fd_exhausted`는 `slow`에서 fail-closed로 탈락하는 것이 정상 — 13주차 3-5 참고).
 4. (선택) 두 번째 입력: vtable 개수를 늘린 `fp_many.cpp`로 vtsec 페이지 수가 비용에 영향 없는지 확인.

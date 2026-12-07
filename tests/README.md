@@ -23,12 +23,12 @@
 
 ```powershell
 docker build -t vtint-env .
-docker run --rm --cap-add=SYS_PTRACE --security-opt seccomp=unconfined -v "${PWD}:/work" vtint-env bash -lc "./test.sh"
+docker run --rm --cap-add=SYS_PTRACE --security-opt seccomp=unconfined -v "${PWD}:/work" vtint-env bash -lc "bash scripts/test.sh"
 ```
 
 ### macOS / Linux (터미널)
 ```bash
-./docker-test.sh
+bash scripts/docker-test.sh
 ```
 
 처음 한 번은 이미지를 받느라 몇 분 걸리고, 그다음부터는 빠르다.
@@ -44,9 +44,9 @@ docker run --rm --cap-add=SYS_PTRACE --security-opt seccomp=unconfined -v "${PWD
 =============== 59 passed, 4 failed in 18s ===============
 ```
 
-- **정상·위반·경계 핵심 결과**는 `results/before_after.md` 에 표로 자동 저장된다. 보고서에 그대로 붙이면 된다.
-- 실행별 상세 로그(명령·출력·종료 코드)는 `results/logs/` 에 쌓인다.
-- 환경 정보(OS, 컴파일러·라이브러리 버전)는 `results/env.txt`.
+- **정상·위반·경계 핵심 결과**는 `results/local/before_after.md` 에 표로 자동 저장된다. 보고서에 그대로 붙이면 된다.
+- 실행별 상세 로그(명령·출력·종료 코드)는 `results/local/logs/` 에 쌓인다.
+- 환경 정보(OS, 컴파일러·라이브러리 버전)는 `results/local/env.txt`.
 
 ### "4 failed" 는 정상인가?
 그렇다. 현재 **실패 4개는 테스트가 틀린 게 아니라 구현에서 찾은 문제**다(2차 vptr, vtsec 4KB 초과, maps 64KB 초과). 원인과 수정안은 `docs/TEST_PLAN.md` 3장에 정리돼 있다. 고치면 숫자가 줄어든다.
@@ -61,15 +61,15 @@ docker run --rm --cap-add=SYS_PTRACE --security-opt seccomp=unconfined -v "${PWD
 
 | 목적 | Windows (`... bash -lc "..."` 안에) | mac/Linux |
 |---|---|---|
-| 고정 사례 3종만 | `./test.sh tests/test_fixed_cases.py` | `./docker-test.sh tests/test_fixed_cases.py` |
-| 직접 만든 3종만 | `./test.sh tests/test_cases.py -v` | `./docker-test.sh tests/test_cases.py -v` |
-| 정상 사례만 | `./test.sh -k normal` | `./docker-test.sh -k normal` |
-| 위반(주입)만 | `./test.sh -k inject` | `./docker-test.sh -k inject` |
-| 경계(rodata)만 | `./test.sh -k rodata` | `./docker-test.sh -k rodata` |
+| 고정 사례 3종만 | `bash scripts/test.sh tests/test_fixed_cases.py` | `bash scripts/docker-test.sh tests/test_fixed_cases.py` |
+| 직접 만든 3종만 | `bash scripts/test.sh tests/test_cases.py -v` | `bash scripts/docker-test.sh tests/test_cases.py -v` |
+| 정상 사례만 | `bash scripts/test.sh -k normal` | `bash scripts/docker-test.sh -k normal` |
+| 위반(주입)만 | `bash scripts/test.sh -k inject` | `bash scripts/docker-test.sh -k inject` |
+| 경계(rodata)만 | `bash scripts/test.sh -k rodata` | `bash scripts/docker-test.sh -k rodata` |
 
 예 (Windows, 직접 만든 3종만):
 ```powershell
-docker run --rm --cap-add=SYS_PTRACE --security-opt seccomp=unconfined -v "${PWD}:/work" vtint-env bash -lc "./test.sh tests/test_cases.py -v"
+docker run --rm --cap-add=SYS_PTRACE --security-opt seccomp=unconfined -v "${PWD}:/work" vtint-env bash -lc "bash scripts/test.sh tests/test_cases.py -v"
 ```
 
 ---
@@ -79,7 +79,7 @@ docker run --rm --cap-add=SYS_PTRACE --security-opt seccomp=unconfined -v "${PWD
 필요 도구: `g++`, `gdb`, `python3`, 그리고 파이썬 라이브러리.
 ```bash
 pip3 install pyelftools==0.31 capstone==5.0.1 lief==0.15.1 pytest==8.3.3
-./test.sh
+bash scripts/test.sh
 ```
 
 ---
@@ -111,12 +111,12 @@ pip3 install pyelftools==0.31 capstone==5.0.1 lief==0.15.1 pytest==8.3.3
 ```powershell
 docker run --rm -it -v "${PWD}:/work" vtint-env bash
 ```
-(mac/Linux: `./docker-run.sh bash`)
+(mac/Linux: `bash scripts/docker-run.sh bash`)
 
 셸 안에서:
 ```bash
 bash tests/build.sh                                   # 취약 바이너리 → out/victim_vuln
-python3 tools/vrewriter.py out/victim_vuln out/victim_hardened   # VTint 적용 → out/victim_hardened
+python3 src/tools/vrewriter.py out/victim_vuln out/victim_hardened   # VTint 적용 → out/victim_hardened
 
 ./out/victim_vuln    inject   ; echo "종료 코드 $?"   # 보호 전: HIJACKED / 66
 ./out/victim_hardened inject  ; echo "종료 코드 $?"   # 보호 후: VTINT DETECTED READONLY / 99
@@ -141,9 +141,9 @@ python3 tools/vrewriter.py out/victim_vuln out/victim_hardened   # VTint 적용 
 
 ## 9. 새 테스트케이스 추가하기
 
-`tests/cases/` 에 `tcN.h`, `tcN_factory.cpp`, `tcN_main.cpp` 세 파일을 넣으면 자동 테스트가 알아서 찾는다.
-손으로 확인할 때는 `bash tests/cases/build_case.sh tcN` 으로 빌드·VTint 적용을 한 번에 한다.
-자세한 순서와 규칙: [`cases/HOW_TO_ADD.md`](cases/HOW_TO_ADD.md)
+`cases/extra/week12/` 에 `tcN.h`, `tcN_factory.cpp`, `tcN_main.cpp` 세 파일을 넣으면 자동 테스트가 알아서 찾는다.
+손으로 확인할 때는 `bash cases/extra/week12/build_case.sh tcN` 으로 빌드·VTint 적용을 한 번에 한다.
+자세한 순서와 규칙: [`cases/extra/week12/HOW_TO_ADD.md`](../cases/extra/week12/HOW_TO_ADD.md)
 
 ---
 
@@ -155,7 +155,7 @@ python3 tools/vrewriter.py out/victim_vuln out/victim_hardened   # VTint 적용 
 ```bash
 bash tests/save_results.sh week13      # Docker 셸 안에서 (이름은 자유)
 ```
-테스트를 한 번 돌리고 `docs/results/week13/` 에 아래 파일을 남긴다.
+테스트를 한 번 돌리고 `results/week13/` 에 아래 파일을 남긴다.
 
 | 파일 | 내용 |
 |---|---|

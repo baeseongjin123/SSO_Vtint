@@ -1,4 +1,4 @@
-// C. 검사 루틴(runtime/vtint_check.c) 단위 테스트 하네스
+// C. 검사 루틴(src/runtime/vtint_check.c) 단위 테스트 하네스
 //
 // VRewriter 가 주입하는 __vtint_check() 를 일반 프로그램에 그대로 링크해서
 // 여러 종류의 주소를 직접 넘겨 본다. 테스트가 VTINT_ID 를 같은 값으로 맞춰 컴파일한다.
@@ -20,7 +20,7 @@
 #endif
 #define PAGE 4096UL
 
-void __vtint_check(unsigned long vtbl);  // runtime/vtint_check.c
+void __vtint_check(unsigned long vtbl);  // src/runtime/vtint_check.c
 
 static void target(void) { puts("TARGET"); }
 static void (*const g_rodata[4])(void) = {target, target, target, target};  // .rodata

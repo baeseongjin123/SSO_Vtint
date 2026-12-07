@@ -1,6 +1,6 @@
 """G. 13주차 확장 검증 — 반례 탐색 (고정 사례 3종과 별도 파일).
 
-대상 프로그램: tests/week13/w13_main.cpp (+ w13_factory.cpp, w13.h)
+대상 프로그램: cases/extra/week13/w13_main.cpp (+ w13_factory.cpp, w13.h)
   N_*  정상 입력    → 보호 전·후 출력이 같고, VTINT DETECTED 없음, 종료 0         (오탐 검사)
   K_*  계측 범위    → vptr 을 "진짜 vtable 의 사본"으로 바꿔 호출.
                      보호 전: 사본 내용이 원본과 같으므로 정상 출력·종료 0
@@ -10,7 +10,7 @@
   B_*  빌드 옵션    → -O2, PIE 로 빌드한 같은 프로그램에 VTint 적용
 
 기대 결과는 실행 전에 표(EXPECT)로 고정했다. 결과에 맞춰 바꾸지 않는다.
-결과 요약은 results/week13_results.md 로 자동 저장된다.
+결과 요약은 results/local/week13_results.md 로 자동 저장된다.
 """
 
 from __future__ import annotations
@@ -24,7 +24,7 @@ from conftest import (
     EXIT_DETECTED, EXIT_OK, MSG_DETECTED, MSG_HIJACKED, RESULTS, ROOT, TESTS, compile_cpp, run, sh,
 )
 
-W13 = TESTS / "week13"
+W13 = ROOT / "cases" / "extra" / "week13"
 SRCS = [W13 / "w13_factory.cpp", W13 / "w13_main.cpp"]
 
 # ---------------------------------------------------------------------------
@@ -81,7 +81,7 @@ def w13(pipeline, tmp_path_factory):
     d = tmp_path_factory.mktemp("w13")
     plain = compile_cpp([*SRCS, f"-I{W13}"], d / "w13_plain")
     hard = d / "w13_hardened"
-    out = sh(sys.executable, ROOT / "tools" / "vrewriter.py", plain, hard)
+    out = sh(sys.executable, ROOT / "src" / "tools" / "vrewriter.py", plain, hard)
     yield {"plain": plain, "vtint": hard}
     _write_summary()
 
@@ -131,7 +131,7 @@ def _build(d, name, extra):
 
 
 def _rewrite_or_refuse(plain, hard):
-    p = subprocess.run([sys.executable, str(ROOT / "tools" / "vrewriter.py"), str(plain), str(hard)],
+    p = subprocess.run([sys.executable, str(ROOT / "src" / "tools" / "vrewriter.py"), str(plain), str(hard)],
                        capture_output=True, text=True)
     return p
 

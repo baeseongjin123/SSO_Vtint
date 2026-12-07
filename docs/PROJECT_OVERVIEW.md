@@ -78,11 +78,11 @@
 | 항목 | 11주차 계획 | 실제 구현 |
 |---|---|---|
 | 방식 | 컴파일 단계 재현 (링커 스크립트 + LLVM Pass) | **바이너리 재작성** (컴파일된 exe → ELFParser → BitCover → VRewriter). 원논문 구조에 더 가까움 |
-| 분석 단계 | PEParser·BitCover 생략 | 셋 다 ELF용으로 구현 (`tools/elfparser.py`, `bitcover.py`, `vrewriter.py`) |
+| 분석 단계 | PEParser·BitCover 생략 | 셋 다 ELF용으로 구현 (`src/tools/elfparser.py`, `bitcover.py`, `vrewriter.py`) |
 | 컴파일러 | clang / LLVM 15 | g++ `-O0 -no-pie` (BitCover 가 g++ -O0 의 가상 호출 패턴에 맞춰져 있음) |
 | vtsec | 4KB 정렬 섹션, 링커 스크립트로 모음 | LIEF 로 추가한 새 LOAD 세그먼트 `0x500000`(R). vtable 을 **복사**하고 생성자의 vtable 주소를 패치 |
 | 검사 삽입 | LLVM Pass 가 `vtint_check()` 호출 삽입 | 가상 호출 명령을 `jmp`로 바꿔 트램펄린(`0x600000`, R+X)으로 우회 → 검사 → 복귀 |
-| 검사 런타임 | 일반 함수 | libc 없이 raw syscall 만 쓰는 블롭(`runtime/vtint_check.c`)을 바이너리에 주입 |
+| 검사 런타임 | 일반 함수 | libc 없이 raw syscall 만 쓰는 블롭(`src/runtime/vtint_check.c`)을 바이너리에 주입 |
 | 입력 | 입력 파일 | `argv[1]` 모드: `normal` / `inject` / `rodata` |
 | 탐지 출력 | 형식 미정 | stderr: `VTINT DETECTED <READONLY\|ID> vfptr=0x... region=[perms]` |
 | 예제 클래스 | Base / Derived / Other / Multi | victim 은 Base / Derived 만 (Other/Multi 는 테스트용 프로그램 `tests/progs` 로 보충) |
@@ -154,6 +154,3 @@
 |---|---|
 | 구현 (팀원) | 기능 1~4, 빌드 스크립트, README 실행 안내 |
 | 테스트 (담당자 기입) | pytest 테스트(`tests/test_*.py`), 전·후 비교표 자동 생성, 타 환경 재현 점검 — `docs/TEST_PLAN.md` 참고 |
-
-## 8. 문의
-- woojinim64@o.cnu.ac.kr — 선택 논문, 막힌 단계, 입력, 실행 명령, 오류 출력, 시도한 내용을 함께 기재

@@ -1,6 +1,6 @@
 """D. 11주차 고정 검증 사례 3종 (수정 금지).
 
-기대 결과는 tests/fixed/fixed_cases.json (11주차 보고서 원문) 에서 읽는다.
+기대 결과는 cases/fixed/fixed_cases.json (11주차 보고서 원문) 에서 읽는다.
 판정 기준 구체화 (12주차 피드백 "모호한 판정 기준만 구체화"):
   - 종료 코드 0 / 66 / 99 와 출력 문자열을 함께 본다.
   - 탐지 줄 형식: VTINT DETECTED <READONLY|ID> vfptr=0x<hex> region=[perms]
@@ -18,10 +18,10 @@ import pytest
 
 from conftest import (
     EXIT_DETECTED, EXIT_HIJACKED, EXIT_OK, MSG_DETECTED, MSG_HIJACKED, MSG_NORMAL,
-    TESTS, RunResult, record, run,
+    ROOT, RunResult, record, run,
 )
 
-FIXED = TESTS / "fixed"
+FIXED = ROOT / "cases" / "fixed"
 CASES = {c["id"]: c for c in json.loads((FIXED / "fixed_cases.json").read_text(encoding="utf-8"))["cases"]}
 REPEAT = 5
 

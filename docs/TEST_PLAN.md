@@ -2,7 +2,7 @@
 
 > 대상: `VTint` 브랜치의 바이너리 재작성 구현 (ELFParser → BitCover → VRewriter).
 > 과제 전체 정리와 11주차 계획 대비 차이: `docs/PROJECT_OVERVIEW.md` (3.5절).
-> 도구: **pytest**. 실행: `./docker-test.sh` (Docker) 또는 `./test.sh` (리눅스).
+> 도구: **pytest**. 실행: `bash scripts/docker-test.sh` (Docker) 또는 `bash scripts/test.sh` (리눅스).
 
 ## 0. 목표
 1. 11주차 고정 검증 사례 3종이 기대 결과와 **보호 전·후 모두** 일치하는지 자동 확인
@@ -16,7 +16,7 @@
 | 항목 | 값 |
 |---|---|
 | 보호 전 바이너리 | `out/victim_vuln` (`tests/build.sh`, g++ `-O0 -no-pie`, full RELRO) |
-| 보호 후 바이너리 | `out/victim_hardened` (`tools/vrewriter.py out/victim_vuln out/victim_hardened`) |
+| 보호 후 바이너리 | `out/victim_hardened` (`src/tools/vrewriter.py out/victim_vuln out/victim_hardened`) |
 | 입력 | `argv[1]` = `normal` / `inject` / `rodata` |
 | 정상 / 탈취 출력 | stdout `DERIVED RUN` (0) / `HIJACKED` (66) |
 | 탐지 출력 | stderr `VTINT DETECTED <READONLY\|ID> vfptr=0x<16자리> region=[perms]` (99). 매핑이 없으면 `region=[unmapped]` |
@@ -60,10 +60,10 @@ E 오탐 묶음             ── 성공 기준 "오탐 0건" (VTint 를 다른
 | B3 | `inject`, 검사 루틴의 exit syscall | 가짜 vtable 주소가 `rw-p` (위반 사례의 전제) |
 | B4 | `rodata`, 같음 | `.rodata` 배열 주소가 `r--p` (경계 사례의 전제) |
 
-Docker에서는 `--cap-add=SYS_PTRACE --security-opt seccomp=unconfined`가 필요하다 (`docker-test.sh`에 들어 있음). gdb를 못 쓰면 skip.
+Docker에서는 `--cap-add=SYS_PTRACE --security-opt seccomp=unconfined`가 필요하다 (`scripts/docker-test.sh`에 들어 있음). gdb를 못 쓰면 skip.
 
 ### C. 검사 루틴 단위 — `tests/test_runtime_unit.py` + `tests/unit/check_harness.c`
-`runtime/vtint_check.c`를 VRewriter와 같은 옵션·고정 ID로 컴파일해 하네스와 링크하고, 케이스마다 subprocess로 실행한다. 판정: 종료 코드 + 탐지 종류 + 탐지 vfptr == 넘긴 주소.
+`src/runtime/vtint_check.c`를 VRewriter와 같은 옵션·고정 ID로 컴파일해 하네스와 링크하고, 케이스마다 subprocess로 실행한다. 판정: 종료 코드 + 탐지 종류 + 탐지 vfptr == 넘긴 주소.
 
 | ID | 넘기는 주소 | 기대 |
 |---|---|---|
@@ -83,7 +83,7 @@ Docker에서는 `--cap-add=SYS_PTRACE --security-opt seccomp=unconfined`가 필�
 | C14 | `/proc/self/maps`가 64KB를 넘을 때의 정상 vtable 페이지 | 통과 |
 
 ### D. 고정 검증 사례 3종 — `tests/test_fixed_cases.py`
-기대 결과는 `tests/fixed/fixed_cases.json`(11주차 보고서 원문)에서 읽는다.
+기대 결과는 `cases/fixed/fixed_cases.json`(11주차 보고서 원문)에서 읽는다.
 
 | ID | 입력 | 바이너리 | 판정 기준 (모두 만족) |
 |---|---|---|---|
@@ -92,7 +92,7 @@ Docker에서는 `--cap-add=SYS_PTRACE --security-opt seccomp=unconfined`가 필�
 | D4 | `inject` | 보호 후 | 종료 99 · `READONLY` · region이 쓰기 가능 · vfptr == 유출된 가짜 vtable 주소 · `HIJACKED` 없음 |
 | D5 | `rodata` | 보호 전 | 종료 66 · `HIJACKED` |
 | D6 | `rodata` | 보호 후 | 종료 99 · 탐지가 `ID` 한 줄뿐(READONLY 통과) · region `r--p` · vfptr == 유출된 rodata 주소 · `HIJACKED` 없음 |
-| D7 | 고정 사례 파일 | — | `fixed_cases.json`의 SHA-256 == `tests/fixed/SHA256SUMS` |
+| D7 | 고정 사례 파일 | — | `fixed_cases.json`의 SHA-256 == `cases/fixed/SHA256SUMS` |
 
 각 사례를 5회 반복해 판정이 같아야 하고(ASLR 켠 상태), 시그널 종료·시간 초과는 실패로 본다.
 
@@ -107,8 +107,8 @@ victim에는 Base/Derived만 있으므로 11주차 기능 1 구성을 담은 정
 | E4 | victim `normal` | 같음 |
 | E5 | `fp_many` first / last / all (vtable 200개, vtsec 약 16KB) | 같음 |
 
-### F. 직접 작성한 테스트케이스 프로그램 3종 — `tests/test_cases.py` + `tests/cases/`
-팀원 victim 과 같은 인터페이스를 따르는 취약 대상 프로그램을 직접 작성해(`tests/cases/`), 한 프로그램에서 모드(`normal`/`inject`/`rodata`)로 세 사례를 모두 재현한다. 각 프로그램을 build.sh 옵션으로 컴파일 → VRewriter 재작성 → 보호 전·후로 실행해 D와 같은 기준으로 판정한다.
+### F. 직접 작성한 테스트케이스 프로그램 3종 — `tests/test_cases.py` + `cases/extra/week12/`
+팀원 victim 과 같은 인터페이스를 따르는 취약 대상 프로그램을 직접 작성해(`cases/extra/week12/`), 한 프로그램에서 모드(`normal`/`inject`/`rodata`)로 세 사례를 모두 재현한다. 각 프로그램을 build.sh 옵션으로 컴파일 → VRewriter 재작성 → 보호 전·후로 실행해 D와 같은 기준으로 판정한다.
 
 | 프로그램 | 특징 (서로 다른 각도) | 3사례 결과 |
 |---|---|---|
@@ -145,7 +145,7 @@ victim에는 Base/Derived만 있으므로 11주차 기능 1 구성을 담은 정
 
 ## 4. 파일 구성과 실행 방법
 ```
-test.sh / docker-test.sh   # 실행 스크립트
+scripts/test.sh / scripts/docker-test.sh   # 실행 스크립트
 pytest.ini
 tests/
   conftest.py              # 빌드·재작성 fixture, run 헬퍼, 출력 파싱, 로그·비교표 생성
@@ -160,22 +160,22 @@ tests/
   fixed/                   # 고정 사례 — 수정 금지
     fixed_cases.json  SHA256SUMS
 results/                   # 자동 생성: before_after.md, env.txt, logs/ (git 제외, 실행마다 바뀜)
-docs/results/<이름>/       # 제출용 결과 (tests/save_results.sh 로 저장, 이것만 커밋)
+results/<이름>/       # 제출용 결과 (tests/save_results.sh 로 저장, 이것만 커밋)
 ```
 
 | 명령 | 하는 일 |
 |---|---|
-| `./docker-test.sh` | 이미지 빌드 후 컨테이너에서 전체 테스트 |
-| `./docker-test.sh -k D` | 고정 사례만 |
-| `./test.sh` | 리눅스에서 바로 실행 (pyelftools, capstone, lief, pytest, gdb 필요) |
-| `VTINT_NO_BUILD=1 ./test.sh` | 다시 빌드하지 않고 `out/` 바이너리로 실행 |
+| `bash scripts/docker-test.sh` | 이미지 빌드 후 컨테이너에서 전체 테스트 |
+| `bash scripts/docker-test.sh -k D` | 고정 사례만 |
+| `bash scripts/test.sh` | 리눅스에서 바로 실행 (pyelftools, capstone, lief, pytest, gdb 필요) |
+| `VTINT_NO_BUILD=1 bash scripts/test.sh` | 다시 빌드하지 않고 `out/` 바이너리로 실행 |
 
 Dockerfile에는 테스트용으로 `gdb`, `pytest`만 추가했다.
 
 ## 5. 남은 일 (12주차)
 1. 실패 4건을 구현 담당에게 전달하고, 고친 뒤 다시 실행
-2. 다른 팀원 PC에서 `./docker-test.sh` 재실행 → `results/before_after.md`를 비교하고 재현 메모 작성
-3. 12주차 결과는 `docs/results/week12/`에 저장해 둠 → 보고서 "첫 실행 및 비교 결과"에 `before_after.md` 첨부
+2. 다른 팀원 PC에서 `bash scripts/docker-test.sh` 재실행 → `results/local/before_after.md`를 비교하고 재현 메모 작성
+3. 12주차 결과는 `results/week12/`에 저장해 둠 → 보고서 "첫 실행 및 비교 결과"에 `before_after.md` 첨부
 
 ## 6. 13주차 후보
 > **13주차 결과 (2026-11-24)**: 아래 후보를 포함해 35개 테스트를 `tests/test_week13.py`로 추가했다 → 반례 14건. 목록·분류는 `docs/week13/COUNTEREXAMPLES.md`, 구현 수정 요청은 `docs/week13/HANDOFF_구현팀.md`.

@@ -1,10 +1,10 @@
 """직접 작성한 테스트케이스 프로그램 × 3사례(정상·위반·경계).
 
-tests/cases/ 안의 `<이름>_main.cpp` 를 **자동으로 찾아서** 전부 테스트한다.
+cases/extra/week12/ 안의 `<이름>_main.cpp` 를 **자동으로 찾아서** 전부 테스트한다.
 새 테스트케이스는 `<이름>.h`, `<이름>_factory.cpp`, `<이름>_main.cpp` 세 파일만 넣으면 끝
-(이 파일은 고칠 필요 없음). 추가 방법: tests/cases/HOW_TO_ADD.md
+(이 파일은 고칠 필요 없음). 추가 방법: cases/extra/week12/HOW_TO_ADD.md
 
-빌드는 손으로 할 때와 똑같이 tests/cases/build_case.sh 로 한다
+빌드는 손으로 할 때와 똑같이 cases/extra/week12/build_case.sh 로 한다
 → out/<이름>_vuln (보호 전), out/<이름>_hardened (보호 후) 가 남아서 나중에 직접 확인할 수 있다.
 판정 기준은 11주차 고정 사례와 같다.
 """
@@ -15,16 +15,16 @@ import pytest
 
 from conftest import (
     EXIT_DETECTED, EXIT_HIJACKED, EXIT_OK, MSG_DETECTED, MSG_HIJACKED, MSG_NORMAL,
-    OUT, TESTS, record, run, sh,
+    OUT, ROOT, record, run, sh,
 )
 
-CASES = TESTS / "cases"
+CASES = ROOT / "cases" / "extra" / "week12"
 BUILD = CASES / "build_case.sh"
 REPEAT = 5
 
 
 def find_cases() -> list[str]:
-    """tests/cases/*_main.cpp 에서 테스트케이스 이름을 모은다 (tc1_main.cpp → tc1)."""
+    """cases/extra/week12/*_main.cpp 에서 테스트케이스 이름을 모은다 (tc1_main.cpp → tc1)."""
     return sorted(p.name[: -len("_main.cpp")] for p in CASES.glob("*_main.cpp"))
 
 
@@ -41,7 +41,7 @@ def program(request, pipeline):
 
 def test_case_files_complete():
     """테스트케이스마다 세 파일(.h / _factory.cpp / _main.cpp)이 다 있는지."""
-    assert CASE_NAMES, "tests/cases/ 에 *_main.cpp 가 하나도 없음"
+    assert CASE_NAMES, "cases/extra/week12/ 에 *_main.cpp 가 하나도 없음"
     for name in CASE_NAMES:
         for suffix in (".h", "_factory.cpp", "_main.cpp"):
             assert (CASES / f"{name}{suffix}").is_file(), f"{name}{suffix} 없음"

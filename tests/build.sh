@@ -16,6 +16,6 @@ g++ -std=c++17 -O0 -g -no-pie -fno-pie \
     -fno-devirtualize -fno-devirtualize-speculatively \
     -Wl,-z,relro,-z,now \
     -o "$OUT/victim_vuln" \
-    "$HERE/factory.cpp" "$HERE/victim.cpp"
+    "$ROOT/cases/fixed/factory.cpp" "$ROOT/cases/fixed/victim.cpp"
 
 echo "built: $OUT/victim_vuln"
