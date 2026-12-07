@@ -1,7 +1,7 @@
 # 13주차 구현 수정 요청서 (테스트 → 구현 담당)
 
 > 작성: 테스트 담당 · 2026-11-24 · 기준 코드: `tests` 브랜치 `5afe7af`
-> 반례 전체 목록·분류 근거: [`COUNTEREXAMPLES.md`](COUNTEREXAMPLES.md) · 실행 결과 원본: [`docs/results/week13/`](../results/week13/)
+> 반례 전체 목록·분류 근거: [`COUNTEREXAMPLES.md`](COUNTEREXAMPLES.md) · 실행 결과 원본: [`docs/results/week13/`](../../results/week13)
 
 ## 0. 한 장 요약
 
@@ -42,19 +42,19 @@ docker run --rm --cap-add=SYS_PTRACE --security-opt seccomp=unconfined -v "${PWD
 | 특정 항목만 | `-k "N_vd_vb or N_m3_pb"` |
 | 고정 사례가 깨지지 않았는지 | `-k D` (항상 통과해야 함) |
 
-결과 표: `results/week13_results.md` (자동 생성) · 로그: `results/logs/G_<모드>_<plain|vtint>.log`
+결과 표: `results/local/week13_results.md` (자동 생성) · 로그: `results/local/logs/G_<모드>_<plain|vtint>.log`
 
 손으로 한 모드만 돌려 보기:
 ```bash
 g++ -std=c++17 -O0 -g -no-pie -fno-pie -fno-stack-protector -U_FORTIFY_SOURCE \
     -fno-devirtualize -fno-devirtualize-speculatively -Wl,-z,relro,-z,now \
-    -Itests/week13 -o out/w13_vuln tests/week13/w13_factory.cpp tests/week13/w13_main.cpp
-python3 tools/vrewriter.py out/w13_vuln out/w13_hardened
+    -Itests/week13 -o out/w13_vuln cases/extra/week13/w13_factory.cpp cases/extra/week13/w13_main.cpp
+python3 src/tools/vrewriter.py out/w13_vuln out/w13_hardened
 ./out/w13_vuln N_vd_vb ; echo $?      # 보호 전
 ./out/w13_hardened N_vd_vb ; echo $?  # 보호 후
 ```
 
-### 테스트 프로그램 읽는 법 (`tests/week13/w13_main.cpp`)
+### 테스트 프로그램 읽는 법 (`cases/extra/week13/w13_main.cpp`)
 | 접두어 | 뜻 | 보호 후 기대 |
 |---|---|---|
 | `N_` | 정상 입력 | 보호 전과 출력이 같고 `VTINT DETECTED` 없음, 종료 0 |
@@ -166,6 +166,6 @@ python3 tools/vrewriter.py out/w13_vuln out/w13_hardened
 vptr을 **다른 진짜 vtable**(다른 클래스, 또는 같은 테이블의 다른 칸)로 바꾸면 READONLY·ID 검사를 모두 통과한다. 원논문도 vtable 재사용은 완전히 막지 못한다고 밝혔다. 테스트는 "탐지 없음"을 기대값으로 두고 한계가 그대로 재현되는지만 기록한다.
 
 ## 4. 수정 후 할 일
-1. `./test.sh` 전체 실행 → 통과 수와 `results/week13_results.md`를 보내 주면 수정 전·후 비교표를 보고서에 넣는다.
+1. `./test.sh` 전체 실행 → 통과 수와 `results/local/week13_results.md`를 보내 주면 수정 전·후 비교표를 보고서에 넣는다.
 2. 고정 사례 3종(`-k D`)은 수정 후에도 그대로 통과해야 한다(입력·기대값 변경 금지).
-3. 결과 저장: `bash tests/save_results.sh week13_after` (수정 전 결과는 `docs/results/week13/`에 있음).
+3. 결과 저장: `bash tests/save_results.sh week13_after` (수정 전 결과는 `results/week13/`에 있음).

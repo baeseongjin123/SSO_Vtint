@@ -1,0 +1,16 @@
+# 14주차 벤치 메타 (2026-12-03 13:58:25 UTC)
+uname -m      : x86_64
+kernel        : 6.10.14-linuxkit
+g++           : g++ (Ubuntu 11.4.0-1ubuntu1~22.04.3) 11.4.0
+python/lief   : 3.10.12 lief 0.15.1- capstone 5.0.1 pyelftools 0.31
+git           : ?
+flags         : -std=c++17 -O0 -no-pie -fno-pie -fno-devirtualize -fno-devirtualize-speculatively
+rounds        : 30 (many: 30)
+calls         : plain/fast 1000000, slow 20000
+
+[bm/fast] hooked_vcalls=1 patched_refs=4 vtsec_size=88 moved_vtables=2
+[bm/slow] hooked_vcalls=1 patched_refs=4 vtsec_size=88 moved_vtables=2
+[bm] sum(1000 calls) plain=501500 fast=501500 slow=501500
+[many/fast] hooked_vcalls=1 patched_refs=402 vtsec_size=17840 moved_vtables=201
+[many/slow] hooked_vcalls=1 patched_refs=402 vtsec_size=17840 moved_vtables=201
+[many] sum(1000 calls) plain=698500 fast=698500 slow=698500

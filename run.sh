@@ -3,4 +3,4 @@
 #   취약 바이너리 컴파일 → ELFParser → BitCover → VRewriter → 보호 전/후 판정표
 set -euo pipefail
 cd "$(dirname "$0")"
-python3 tools/vtint.py demo --build "$@"
+python3 src/tools/vtint.py demo --build "$@"

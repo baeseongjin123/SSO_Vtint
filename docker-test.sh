@@ -7,4 +7,4 @@ cd "$(dirname "$0")"
 IMAGE=vtint-env
 docker build -t "$IMAGE" .
 docker run --rm --cap-add=SYS_PTRACE --security-opt seccomp=unconfined \
-    -v "$PWD":/work "$IMAGE" bash -lc "./test.sh $*"
+    -v "$PWD":/work "$IMAGE" bash ./test.sh "$@"

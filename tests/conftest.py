@@ -2,7 +2,7 @@
 
 구현(바이너리 재작성 방식)과의 인터페이스:
   - 보호 전: out/victim_vuln          (tests/build.sh 로 컴파일)
-  - 보호 후: out/victim_hardened      (tools/vrewriter.py 로 재작성)
+  - 보호 후: out/victim_hardened      (src/tools/vrewriter.py 로 재작성)
   - 입력:    argv[1] = normal | inject | rodata
   - 출력:    DERIVED RUN / HIJACKED (stdout),
              VTINT DETECTED <READONLY|ID> vfptr=0x... region=[perms] (stderr)
@@ -31,7 +31,7 @@ import pytest
 ROOT = Path(__file__).resolve().parent.parent
 TESTS = ROOT / "tests"
 OUT = ROOT / "out"
-RESULTS = ROOT / "results"
+RESULTS = ROOT / "results" / "local"
 LOGS = RESULTS / "logs"
 
 VULN = OUT / "victim_vuln"
@@ -143,7 +143,7 @@ def sh(*cmd, cwd=ROOT) -> str:
 
 def rewrite(vuln: Path, hardened: Path) -> dict:
     """VRewriter 를 실행하고 메타데이터(JSON)를 돌려준다."""
-    out = sh(sys.executable, ROOT / "tools" / "vrewriter.py", vuln, hardened)
+    out = sh(sys.executable, ROOT / "src" / "tools" / "vrewriter.py", vuln, hardened)
     return json.loads(out[out.index("{"): out.rindex("}") + 1])
 
 
@@ -176,7 +176,7 @@ def bins(pipeline) -> dict[str, Path]:
 
 
 # ---------------------------------------------------------------------------
-# 전·후 비교표 (results/before_after.md)
+# 전·후 비교표 (results/local/before_after.md)
 # ---------------------------------------------------------------------------
 _COMPARISON: dict[tuple[str, str], dict] = {}
 
@@ -195,7 +195,7 @@ def pytest_sessionfinish(session, exitstatus):
     lines = [
         "# 보호 적용 전·후 결과 비교",
         "",
-        "`./test.sh` 실행 시 자동 생성. victim = 팀원 예제(11주차 고정 사례), tc1~ = 직접 만든 테스트케이스. 로그 원본: `results/logs/`",
+        "`./test.sh` 실행 시 자동 생성. victim = 팀원 예제(11주차 고정 사례), tc1~ = 직접 만든 테스트케이스. 로그 원본: `results/local/logs/`",
         "",
         "| 구분 | 입력 | 보호 전 (판정 / 종료 코드) | 보호 후 (판정 / 종료 코드) | 기대 일치 |",
         "|---|---|---|---|---|",

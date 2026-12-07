@@ -1,6 +1,6 @@
 # 13주차 주간보고서 (초안) — 3팀 VTint: 검증 사례 확장과 반례 탐색
 
-> 이 파일은 PDF로 옮기기 전 초안이다. 표·수치는 모두 `docs/results/week13/`(수정 전)와 `docs/results/week13_after/`(수정 후) 원본에서 가져왔다.
+> 이 파일은 PDF로 옮기기 전 초안이다. 표·수치는 모두 `results/week13/`(수정 전)와 `results/week13_after/`(수정 후) 원본에서 가져왔다.
 > 구조 설명: [`ARCHITECTURE_week13.md`](ARCHITECTURE_week13.md) · 과정 상세: [`WORKLOG_구현.md`](WORKLOG_구현.md) · 반례 원본: [`COUNTEREXAMPLES.md`](COUNTEREXAMPLES.md) · 14주차 계획: [`EXPERIMENT_PLAN_week14.md`](EXPERIMENT_PLAN_week14.md)
 
 ## 1. 요약
@@ -18,7 +18,7 @@
 | 위반 `inject` (힙 가짜 vtable) | **`HIJACKED` (공격자 함수 실행) / 66** | `VTINT DETECTED READONLY vfptr=0x…feb0 region=[rw-p]` / 99 |
 | 경계 `rodata` (.rodata 함수 포인터 배열) | **`HIJACKED` / 66** | `VTINT DETECTED ID vfptr=0x4020b8 region=[r--p]` / 99 |
 
-(`python3 tools/vtint.py demo --build`, Docker, 2026-11-29)
+(`python3 src/tools/vtint.py demo --build`, Docker, 2026-11-29)
 
 ## 3. 추가 검증 사례
 
@@ -69,7 +69,7 @@
 | R3 | C3 | 트램펄린이 caller-saved 9개 + 플래그 보존, red zone 건너뜀, 동적 16B 정렬 (`vrewriter.py`) | (R6만 적용 시) 크래시 → 정상 |
 | R11 | C11 | 페일세이프: ID 불일치라도 다른 파일(.so)의 읽기 전용 매핑이면 통과 (`vtint_check.c`) | ID 오탐 → 정상 (`VTINT_FAILSAFE=0` 비교로 확인) |
 
-**같은 입력으로 수정 전·후** (`docs/results/week13/week13_results.md` → `docs/results/week13_after/week13_results.md`, 보호 후 결과만 발췌):
+**같은 입력으로 수정 전·후** (`results/week13/week13_results.md` → `results/week13_after/week13_results.md`, 보호 후 결과만 발췌):
 
 | 입력 | 수정 전 | 수정 후 |
 |---|---|---|
@@ -115,7 +115,7 @@
 | 항목 | 내용 |
 |---|---|
 | 요청 내용 | (테스트 담당) 반례 탐색용 테스트 설계·작성. (구현 담당) HANDOFF 문서의 R1~R12를 순서대로 고치고, 단계마다 과정·결과를 작업 로그로 남기기 |
-| AI가 작성한 부분 | `tools/*.py`, `runtime/vtint_check.c`의 13주차 수정 코드 전부, `WORKLOG_구현.md`, 이 초안, 14주차 계획, 예비 벤치 코드 |
+| AI가 작성한 부분 | `src/tools/*.py`, `src/runtime/vtint_check.c`의 13주차 수정 코드 전부, `WORKLOG_구현.md`, 이 초안, 14주차 계획, 예비 벤치 코드 |
 | 직접 확인한 방법 | Docker에서 전체 테스트 재실행(79/20 → 96/3 skip), `objdump`로 호출 지점 기계어 확인, `nm -S`로 vtable 그룹 크기 확인, 수정 하나씩 끄고 켠 비교(R6만 적용 시 크래시 재현, `VTINT_FASTPATH=0`, `VTINT_FAILSAFE=0`), LIEF로 vtsec 페이지별 ID 덤프 |
 | 채택·수정한 부분 | HANDOFF 추천 순서를 따르되 R8의 데이터 참조 패치를 R1(VTT) 단계에서 같이 구현. -O1/-O2 계측 지원은 시간상 하지 않고 거부로 처리. 페일세이프의 '보호 모듈 판별'은 PEB 대신 maps의 dev·inode로 바꿈 |
 | 어려웠던 점 | R6을 고치면 그동안 '계측이 안 돼서' 통과하던 테스트가 크래시·오탐으로 바뀌어, R3·R11과 묶어야 했다. 원인을 분리하려고 환경 변수로 기능을 끄는 비교 빌드를 만들었다 |

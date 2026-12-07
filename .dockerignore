@@ -2,3 +2,5 @@ out/
 docs/
 *.md
 .git
+results/
+.venv/

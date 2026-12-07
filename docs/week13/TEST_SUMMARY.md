@@ -1,7 +1,7 @@
 # 13주차 테스트 요약표 (구현팀 전달용)
 
-> 테스트 코드: `tests/test_week13.py` (35개) / 테스트 프로그램: `tests/week13/` (`w13_main.cpp`, `w13_factory.cpp`, `w13.h`)
-> 수정 전 결과: 2026-11-24, Docker `vtint-env`, `docs/results/week13/` 에 저장
+> 테스트 코드: `tests/test_week13.py` (35개) / 테스트 프로그램: `cases/extra/week13/` (`w13_main.cpp`, `w13_factory.cpp`, `w13.h`)
+> 수정 전 결과: 2026-11-24, Docker `vtint-env`, `results/week13/` 에 저장
 > 각 R 항목의 원인·코드 위치·수정 방향: [`HANDOFF_구현팀.md`](HANDOFF_구현팀.md)
 
 ## 한눈에 보기
@@ -24,7 +24,7 @@ docker run --rm --cap-add=SYS_PTRACE --security-opt seccomp=unconfined -v "${PWD
 # 전체 (12주차 포함 99개)
 docker run --rm --cap-add=SYS_PTRACE --security-opt seccomp=unconfined -v "${PWD}:/work" vtint-env bash -lc "./test.sh"
 ```
-결과 표는 `results/week13_results.md` 로 자동 생성된다. 결과 표기는 `출력 /종료코드`, `탐지종류 /99 [매핑 권한]`, `크래시 sig11` 이다.
+결과 표는 `results/local/week13_results.md` 로 자동 생성된다. 결과 표기는 `출력 /종료코드`, `탐지종류 /99 [매핑 권한]`, `크래시 sig11` 이다.
 
 ## 1. 실패한 테스트 (고쳐야 할 것) — 20개
 우선순위 순서. **"고친 뒤"** 열이 이 테스트가 통과하는 조건이다.

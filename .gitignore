@@ -11,5 +11,6 @@ __pycache__/
 *.elf
 
 # 테스트 결과 (test.sh 가 생성)
-/results/
+/results/local/
+.venv/
 .pytest_cache/

@@ -16,5 +16,5 @@ echo "# [2/2] 컨테이너에서 데모 실행"
 if [ "${1:-}" = "bash" ]; then
     docker run --rm -it -v "$PWD":/work "$IMAGE" bash
 else
-    docker run --rm -v "$PWD":/work "$IMAGE" bash -lc "python3 tools/vtint.py demo --build"
+    docker run --rm -v "$PWD":/work "$IMAGE" bash -lc "python3 src/tools/vtint.py demo --build"
 fi

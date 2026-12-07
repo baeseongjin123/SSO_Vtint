@@ -14,8 +14,8 @@ VTint 검사가 가상 호출 비용을 얼마나 늘리는가, 그리고 13주�
 | 수준 | 만드는 방법 | 의미 |
 |---|---|---|
 | `plain` | 원본 바이너리 | 검사 끔 (기준선) |
-| `fast` | `python3 tools/vrewriter.py plain fast` | 검사 켬 + 빠른 경로 (13주차 기본값) |
-| `slow` | `VTINT_FASTPATH=0 python3 tools/vrewriter.py plain slow` | 검사 켬, 호출마다 `/proc/self/maps` 조회 (12주차 방식과 같은 경로) |
+| `fast` | `python3 src/tools/vrewriter.py plain fast` | 검사 켬 + 빠른 경로 (13주차 기본값) |
+| `slow` | `VTINT_FASTPATH=0 python3 src/tools/vrewriter.py plain slow` | 검사 켬, 호출마다 `/proc/self/maps` 조회 (12주차 방식과 같은 경로) |
 
 빠른 경로 켬/끔 외의 코드는 같다(같은 커밋, 같은 VRewriter).
 
@@ -67,7 +67,7 @@ VTint 검사가 가상 호출 비용을 얼마나 늘리는가, 그리고 13주�
 
 ## 7. 14주차에 할 일
 
-1. `run.sh`를 30회 라운드 로빈 + CSV(`level,rep,calls,ns_per_call`) 출력으로 확장하고 `tests/bench/`로 옮긴다.
+1. `run.sh`를 30회 라운드 로빈 + CSV(`level,rep,calls,ns_per_call`) 출력으로 확장하고 `experiments/mac_bench/`로 옮긴다.
 2. 측정 → 중앙값·IQR 표와 상자 그림 1장.
 3. 판정 정확도 보조 지표: `VTINT_FASTPATH=0`으로도 `./test.sh`를 돌려 `fast`와 판정이 같은지 확인 (단, `N_fd_exhausted`는 `slow`에서 fail-closed로 탈락하는 것이 정상 — 13주차 3-5 참고).
 4. (선택) 두 번째 입력: vtable 개수를 늘린 `fp_many.cpp`로 vtsec 페이지 수가 비용에 영향 없는지 확인.

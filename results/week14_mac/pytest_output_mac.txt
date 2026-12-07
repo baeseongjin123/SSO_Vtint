@@ -1,0 +1,13 @@
+........................................................................ [ 72%]
+........................sss                                              [100%]
+=============================== warnings summary ===============================
+../usr/local/lib/python3.10/dist-packages/capstone/__init__.py:379
+  /usr/local/lib/python3.10/dist-packages/capstone/__init__.py:379: DeprecationWarning: The distutils package is deprecated and slated for removal in Python 3.12. Use setuptools or check PEP 632 for potential alternatives
+    import distutils.sysconfig
+
+../usr/local/lib/python3.10/dist-packages/capstone/__init__.py:379
+  /usr/local/lib/python3.10/dist-packages/capstone/__init__.py:379: DeprecationWarning: The distutils.sysconfig module is deprecated, use sysconfig instead
+    import distutils.sysconfig
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+96 passed, 3 skipped, 2 warnings in 67.49s (0:01:07)

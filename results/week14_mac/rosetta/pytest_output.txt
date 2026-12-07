@@ -1,0 +1,40 @@
+.............FFss....................................................... [ 72%]
+........................sss                                              [100%]
+=================================== FAILURES ===================================
+__________________________ test_B1_vtsec_mapped_r__p ___________________________
+
+meta = {'code': 6291456, 'hooked': 1, 'id': 9156573665510407008, 'moved': [('_ZTV7Derived', 4202536, 5242888), ('_ZTV4Base', 4202576, 5242928)], ...}
+
+    def test_B1_vtsec_mapped_r__p(meta):
+        """조교 피드백: 정상 실행 중(Derived::run 진입 시) vtsec 이 실제로 r--p."""
+        _, maps = gdb_maps(HARD, "normal", ["break Derived::run"])
+>       assert perms_of(maps, meta["vtsec"]) == "r--p"
+E       AssertionError: assert None == 'r--p'
+E        +  where None = perms_of([(4194304, 4214784, 'r-xp'), (4321280, 4329472, 'rw-p'), (281474842480640, 281474842488832, 'r--p'), (281474842488832, 281474842492928, 'r-xp'), (281474976575488, 281474976710656, 'rw-p')], 5242880)
+
+tests/test_build.py:199: AssertionError
+________________________ test_B2_check_code_mapped_r_xp ________________________
+
+meta = {'code': 6291456, 'hooked': 1, 'id': 9156573665510407008, 'moved': [('_ZTV7Derived', 4202536, 5242888), ('_ZTV4Base', 4202576, 5242928)], ...}
+
+    def test_B2_check_code_mapped_r_xp(meta):
+        _, maps = gdb_maps(HARD, "normal", ["break Derived::run"])
+>       assert perms_of(maps, meta["code"]) == "r-xp"
+E       AssertionError: assert None == 'r-xp'
+E        +  where None = perms_of([(4194304, 4214784, 'r-xp'), (4321280, 4329472, 'rw-p'), (281474842480640, 281474842488832, 'r--p'), (281474842488832, 281474842492928, 'r-xp'), (281474976575488, 281474976710656, 'rw-p')], 6291456)
+
+tests/test_build.py:204: AssertionError
+=============================== warnings summary ===============================
+../usr/local/lib/python3.10/dist-packages/capstone/__init__.py:379
+  /usr/local/lib/python3.10/dist-packages/capstone/__init__.py:379: DeprecationWarning: The distutils package is deprecated and slated for removal in Python 3.12. Use setuptools or check PEP 632 for potential alternatives
+    import distutils.sysconfig
+
+../usr/local/lib/python3.10/dist-packages/capstone/__init__.py:379
+  /usr/local/lib/python3.10/dist-packages/capstone/__init__.py:379: DeprecationWarning: The distutils.sysconfig module is deprecated, use sysconfig instead
+    import distutils.sysconfig
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+=========================== short test summary info ============================
+FAILED tests/test_build.py::test_B1_vtsec_mapped_r__p - AssertionError: asser...
+FAILED tests/test_build.py::test_B2_check_code_mapped_r_xp - AssertionError: ...
+2 failed, 92 passed, 5 skipped, 2 warnings in 39.64s

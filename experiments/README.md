@@ -11,8 +11,8 @@ VTint 검사가 가상 호출 비용을 얼마나 늘리는가, 그리고 13주�
 | 수준 | 만드는 방법 | 의미 |
 |---|---|---|
 | `plain` | `g++`로 빌드한 원본 | 검사 끔 (기준선) |
-| `fast` | `tools/vrewriter.py plain fast` | 검사 + vtsec 빠른 경로 (기본값) |
-| `slow` | `VTINT_FASTPATH=0 tools/vrewriter.py plain slow` | 검사 + 호출마다 `/proc/self/maps` 조회 |
+| `fast` | `src/tools/vrewriter.py plain fast` | 검사 + vtsec 빠른 경로 (기본값) |
+| `slow` | `VTINT_FASTPATH=0 src/tools/vrewriter.py plain slow` | 검사 + 호출마다 `/proc/self/maps` 조회 |
 
 같은 소스(`bench/bm.cpp`, `bf.cpp`, `b.h`), 같은 컴파일 옵션, 같은 커밋의 VRewriter. 바뀌는 것은 `VTINT_FASTPATH` 하나다.
 
@@ -30,7 +30,7 @@ VTint 검사가 가상 호출 비용을 얼마나 늘리는가, 그리고 13주�
 
 ```powershell
 docker run --rm -v "${PWD}:/work" vtint-env bash experiments/bench/run_main.sh
-docker run --rm -v "${PWD}:/work" vtint-env python3 experiments/bench/summarize.py results/week14/bench_raw.csv
+docker run --rm -v "${PWD}:/work" vtint-env python3 experiments/bench/summarize.py results/local/week14/bench_raw.csv
 ```
 
 보조 지표(판정 정확도): 빠른 경로를 끈 상태로 전체 테스트를 돌려 fast와 판정이 같은지 본다. `N_fd_exhausted`만 fail-closed로 탈락하는 것이 기대값이다.
@@ -41,4 +41,29 @@ docker run --rm --cap-add=SYS_PTRACE --security-opt seccomp=unconfined -e VTINT_
 
 ## 결과 위치
 
-`results/week14/`: `bench_raw.csv`(원본), `bench_summary.csv`(요약), `bench_env.txt`(환경·커밋), `bench_run.log`, `bench_meta_*.json`(계측 지점 수), `pytest_fastpath0.txt`(보조 지표)
+본측정 스크립트는 `results/local/week14/`에 raw CSV·환경·실행 로그·재작성 메타데이터를 생성한다.
+요약기는 stdout으로 출력하므로 로컬 Linux/컨테이너 안에서 다음과 같이 저장한다.
+
+```bash
+python3 experiments/bench/summarize.py results/local/week14/bench_raw.csv > results/local/week14/bench_summary.csv
+VTINT_FASTPATH=0 bash test.sh > results/local/week14/pytest_fastpath0.txt 2>&1
+bash test.sh > results/local/week14/pytest_fastpath1.txt 2>&1
+```
+
+기존 보고서의 결과·그림은 [results/week14/](../results/week14/README.md)에 보존한다.
+당시 원본은 일부 누락되어 있으므로 재실행 값을 과거 원본으로 표시하지 않는다.
+`VTINT_BENCH_DIR`로 본측정 출력 폴더를 지정할 수 있다.
+
+## Mac의 별도 벤치
+
+test_mac의 스크립트는 [mac_bench/](mac_bench/)에 있다. 기존 CSV·그래프는 [Mac 결과](../results/week14_mac/README.md)에 보존한다.
+이 스크립트의 반복 규칙은 위 본측정의 예열 규칙과 다르므로 같은 데이터로 취급하지 않는다.
+
+```bash
+bash experiments/mac_bench/run.sh
+# 호스트의 별도 Python 환경 (핵심 Docker 의존성과 별도)
+python3 -m pip install numpy matplotlib
+python3 experiments/mac_bench/report.py
+```
+
+새 출력은 `results/local/mac_bench/`에 생성된다.

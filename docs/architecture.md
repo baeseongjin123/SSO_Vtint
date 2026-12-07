@@ -78,7 +78,7 @@ call   @0x401612 : call rdx            resume @0x40160b
    - 페이지 선두 8바이트에 **랜덤 ID** 기록
    - 확정된 vtable 들을 **그대로 복사(이전)** → 새 주소점 기록
 2. **검사 코드 세그먼트(0x600000, 읽기+실행)**
-   - `runtime/vtint_check.c` 를 `-DVTINT_ID=<ID>` 로 freestanding 컴파일 → 링크(0x600000) → objcopy → **머신코드 블롭 주입**
+   - `src/runtime/vtint_check.c` 를 `-DVTINT_ID=<ID>` 로 freestanding 컴파일 → 링크(0x600000) → objcopy → **머신코드 블롭 주입**
    - 가상 호출마다 **트램펄린** 생성
 3. **코드 패치**
    - 생성자 vtable 참조 immediate → 새 vtsec 주소점으로 교체

@@ -1,7 +1,7 @@
 # 최종 반례 목록 (11~14주차, VTint 3팀)
 
 > 정리: 정정훈 · 2026-12-03
-> 근거: 12주차 결과 `docs/results/week12/`, 13주차 수정 전 `docs/results/week13/`, 수정 후 `docs/results/week13_after/`, 14주차 팀원 재현 2회(`docs/week14/EXPERIMENT_RESULTS.md` 표 1·3)
+> 근거: 12주차 결과 `results/week12/`, 13주차 수정 전 `results/week13/`, 수정 후 `results/week13_after/`, 14주차 팀원 재현 2회(`results/week14/EXPERIMENT_RESULTS.md` 표 1·3)
 > 13주차 상세 원인과 수정 요청: `docs/week13/COUNTEREXAMPLES.md`, `docs/week13/HANDOFF_구현팀.md`, 수정 과정: `docs/week13/WORKLOG_구현.md`
 
 분류: **구현 버그** (지원 범위 안인데 명세대로 동작하지 않음) / **명세상 미지원** (11·12주차에 다루지 않기로 한 입력) / **원논문 한계** (원논문도 막지 못한다고 밝힌 공격)
@@ -57,7 +57,7 @@
 | `VTINT_FASTPATH=0` (13주차: `N_small_stack`, `N_many_maps`, `N_fd_exhausted` 3개 비교) | 앞의 둘은 정상 / 0, `N_fd_exhausted`는 `READONLY region=[maps-unavailable]` / 99 | C2·C9는 버퍼 수정으로, C10은 빠른 경로로 해결됨. 끄면 fail-closed 정책대로 탈락 |
 | `VTINT_FASTPATH=0` (14주차 본측정: 테스트 99개 전체) | 95 통과 / 1 실패 / 3 skip, 실패는 `N_fd_exhausted` 하나 (`vfptr=0x500478 region=[maps-unavailable]`) | 빠른 경로가 판정을 바꾸는 곳은 C10 하나뿐. 다른 반례 수정은 빠른 경로에 기대지 않음 (`results/week14/pytest_fastpath0.txt`) |
 
-출처: `docs/week13/WORKLOG_구현.md`, 13주차 보고서 3절, 14주차 `docs/week14/EXPERIMENT_RESULTS.md` 표 5.
+출처: `docs/week13/WORKLOG_구현.md`, 13주차 보고서 3절, 14주차 `results/week14/EXPERIMENT_RESULTS.md` 표 5.
 
 ## 5. 남은 한계 (반례가 아니라 범위 밖이거나 시험하지 않은 것)
 

@@ -1,0 +1,122 @@
+============================= test session starts ==============================
+platform linux -- Python 3.12.16, pytest-8.3.3, pluggy-1.7.0 -- <WORKSPACE>/vtint-venv/bin/python3
+cachedir: .pytest_cache
+rootdir: <WORKSPACE>/SSO_Vtint-baseline
+configfile: pytest.ini
+testpaths: tests
+collecting ... collected 99 items
+
+tests/test_build.py::test_A1_no_pie PASSED                               [  1%]
+tests/test_build.py::test_A2_full_relro_kept PASSED                      [  2%]
+tests/test_build.py::test_A3_A4_vtsec_segment_aligned PASSED             [  3%]
+tests/test_build.py::test_A5_vtsec_readonly PASSED                       [  4%]
+tests/test_build.py::test_A6_check_code_segment PASSED                   [  5%]
+tests/test_build.py::test_A7_vtables_copied_into_vtsec PASSED            [  6%]
+tests/test_build.py::test_A7b_expected_classes_moved PASSED              [  7%]
+tests/test_build.py::test_A8_id_space_reserved PASSED                    [  8%]
+tests/test_build.py::test_A9_id_written PASSED                           [  9%]
+tests/test_build.py::test_A10_id_random_per_rewrite PASSED               [ 10%]
+tests/test_build.py::test_A11_plain_untouched PASSED                     [ 11%]
+tests/test_build.py::test_A12_every_vtable_page_has_id PASSED            [ 12%]
+tests/test_build.py::test_A13_instrumented PASSED                        [ 13%]
+tests/test_build.py::test_B1_vtsec_mapped_r__p SKIPPED ('gdb' 명령이...) [ 14%]
+tests/test_build.py::test_B2_check_code_mapped_r_xp SKIPPED ('gdb' ...)  [ 15%]
+tests/test_build.py::test_B3_fake_vtable_is_writable SKIPPED ('gdb' ...) [ 16%]
+tests/test_build.py::test_B4_rodata_table_is_r__p SKIPPED ('gdb' 명...)  [ 17%]
+tests/test_cases.py::test_case_files_complete PASSED                     [ 18%]
+tests/test_cases.py::test_normal_before_and_after[tc1] PASSED            [ 19%]
+tests/test_cases.py::test_inject_before_hijacked[tc1] PASSED             [ 20%]
+tests/test_cases.py::test_inject_after_readonly[tc1] PASSED              [ 21%]
+tests/test_cases.py::test_rodata_before_hijacked[tc1] PASSED             [ 22%]
+tests/test_cases.py::test_rodata_after_id[tc1] PASSED                    [ 23%]
+tests/test_cases.py::test_normal_before_and_after[tc2] PASSED            [ 24%]
+tests/test_cases.py::test_inject_before_hijacked[tc2] PASSED             [ 25%]
+tests/test_cases.py::test_inject_after_readonly[tc2] PASSED              [ 26%]
+tests/test_cases.py::test_rodata_before_hijacked[tc2] PASSED             [ 27%]
+tests/test_cases.py::test_rodata_after_id[tc2] PASSED                    [ 28%]
+tests/test_cases.py::test_normal_before_and_after[tc3] PASSED            [ 29%]
+tests/test_cases.py::test_inject_before_hijacked[tc3] PASSED             [ 30%]
+tests/test_cases.py::test_inject_after_readonly[tc3] PASSED              [ 31%]
+tests/test_cases.py::test_rodata_before_hijacked[tc3] PASSED             [ 32%]
+tests/test_cases.py::test_rodata_after_id[tc3] PASSED                    [ 33%]
+tests/test_false_positive.py::test_E1_E2_classes[E1_base] PASSED         [ 34%]
+tests/test_false_positive.py::test_E1_E2_classes[E1_derived] PASSED      [ 35%]
+tests/test_false_positive.py::test_E1_E2_classes[E1_other] PASSED        [ 36%]
+tests/test_false_positive.py::test_E1_E2_classes[E2_multi] PASSED        [ 37%]
+tests/test_false_positive.py::test_E1_E2_classes[E2_multi_base2] PASSED  [ 38%]
+tests/test_false_positive.py::test_E3_repeat_calls PASSED                [ 39%]
+tests/test_false_positive.py::test_E4_victim_normal_same_output PASSED   [ 40%]
+tests/test_false_positive.py::test_E5_vtsec_over_4kb[E5_first] PASSED    [ 41%]
+tests/test_false_positive.py::test_E5_vtsec_over_4kb[E5_last] PASSED     [ 42%]
+tests/test_false_positive.py::test_E5_vtsec_over_4kb[E5_all] PASSED      [ 43%]
+tests/test_fixed_cases.py::test_D1_D2_normal[plain] PASSED               [ 44%]
+tests/test_fixed_cases.py::test_D1_D2_normal[vtint] PASSED               [ 45%]
+tests/test_fixed_cases.py::test_D3_D5_attack_plain_hijacked[inject] PASSED [ 46%]
+tests/test_fixed_cases.py::test_D3_D5_attack_plain_hijacked[rodata] PASSED [ 47%]
+tests/test_fixed_cases.py::test_D4_inject_vtint_readonly PASSED          [ 48%]
+tests/test_fixed_cases.py::test_D6_rodata_vtint_id PASSED                [ 49%]
+tests/test_fixed_cases.py::test_D7_fixed_cases_unchanged PASSED          [ 50%]
+tests/test_runtime_unit.py::test_check_routine[C1_ro_id] PASSED          [ 51%]
+tests/test_runtime_unit.py::test_check_routine[C2_ro_id_page_end] PASSED [ 52%]
+tests/test_runtime_unit.py::test_check_routine[C3_heap] PASSED           [ 53%]
+tests/test_runtime_unit.py::test_check_routine[C4_stack] PASSED          [ 54%]
+tests/test_runtime_unit.py::test_check_routine[C5_data] PASSED           [ 55%]
+tests/test_runtime_unit.py::test_check_routine[C6_rodata] PASSED         [ 56%]
+tests/test_runtime_unit.py::test_check_routine[C7_code] PASSED           [ 57%]
+tests/test_runtime_unit.py::test_check_routine[C8_null] PASSED           [ 58%]
+tests/test_runtime_unit.py::test_check_routine[C9_unmapped] PASSED       [ 59%]
+tests/test_runtime_unit.py::test_check_routine[C10_rw_with_id] PASSED    [ 60%]
+tests/test_runtime_unit.py::test_check_routine[C11_ro_wrong_id] PASSED   [ 61%]
+tests/test_runtime_unit.py::test_check_routine[C12_rx_with_id] PASSED    [ 62%]
+tests/test_runtime_unit.py::test_check_routine[C13_second_page] PASSED   [ 63%]
+tests/test_runtime_unit.py::test_C14_big_maps_no_false_positive PASSED   [ 64%]
+tests/test_week13.py::test_G_week13[N_slot1] PASSED                      [ 65%]
+tests/test_week13.py::test_G_week13[N_slot3] PASSED                      [ 66%]
+tests/test_week13.py::test_G_week13[N_wide20] PASSED                     [ 67%]
+tests/test_week13.py::test_G_week13[N_vdtor] PASSED                      [ 68%]
+tests/test_week13.py::test_G_week13[N_args] PASSED                       [ 69%]
+tests/test_week13.py::test_G_week13[N_m3_pb] PASSED                      [ 70%]
+tests/test_week13.py::test_G_week13[N_m3_pc] PASSED                      [ 71%]
+tests/test_week13.py::test_G_week13[N_vd_vl] PASSED                      [ 72%]
+tests/test_week13.py::test_G_week13[N_vd_vr] PASSED                      [ 73%]
+tests/test_week13.py::test_G_week13[N_vd_vb] PASSED                      [ 74%]
+tests/test_week13.py::test_G_week13[N_abstract] PASSED                   [ 75%]
+tests/test_week13.py::test_G_week13[N_static] PASSED                     [ 76%]
+tests/test_week13.py::test_G_week13[N_lib_derived] PASSED                [ 77%]
+tests/test_week13.py::test_G_week13[N_lib_object] PASSED                 [ 78%]
+tests/test_week13.py::test_G_week13[N_threads] PASSED                    [ 79%]
+tests/test_week13.py::test_G_week13[N_small_stack] PASSED                [ 80%]
+tests/test_week13.py::test_G_week13[N_fd_exhausted] PASSED               [ 81%]
+tests/test_week13.py::test_G_week13[N_many_maps] PASSED                  [ 82%]
+tests/test_week13.py::test_G_week13[N_fork] PASSED                       [ 83%]
+tests/test_week13.py::test_G_week13[K_heap_slot0] PASSED                 [ 84%]
+tests/test_week13.py::test_G_week13[K_heap_slot1] PASSED                 [ 85%]
+tests/test_week13.py::test_G_week13[K_heap_slot3] PASSED                 [ 86%]
+tests/test_week13.py::test_G_week13[K_heap_wide20] PASSED                [ 87%]
+tests/test_week13.py::test_G_week13[K_heap_args] PASSED                  [ 88%]
+tests/test_week13.py::test_G_week13[K_heap_vdtor] PASSED                 [ 89%]
+tests/test_week13.py::test_G_week13[K_heap_m3_pb] PASSED                 [ 90%]
+tests/test_week13.py::test_G_week13[K_heap_m3_pc] PASSED                 [ 91%]
+tests/test_week13.py::test_G_week13[K_heap_vd_vr] PASSED                 [ 92%]
+tests/test_week13.py::test_G_week13[K_ro_slot0] PASSED                   [ 93%]
+tests/test_week13.py::test_G_week13[K_ro_slot1] PASSED                   [ 94%]
+tests/test_week13.py::test_G_week13[L_reuse] PASSED                      [ 95%]
+tests/test_week13.py::test_G_week13[L_mid] PASSED                        [ 96%]
+tests/test_week13.py::test_B_optimized_build[B1_O1] SKIPPED (도구가 ...) [ 97%]
+tests/test_week13.py::test_B_optimized_build[B2_O2] SKIPPED (도구가 ...) [ 98%]
+tests/test_week13.py::test_B3_pie_build SKIPPED (도구가 PIE 를 명시...)  [100%]
+
+=============================== warnings summary ===============================
+../vtint-venv/lib/python3.12/site-packages/capstone/__init__.py:380
+  <WORKSPACE>/vtint-venv/lib/python3.12/site-packages/capstone/__init__.py:380: UserWarning: pkg_resources is deprecated as an API. See https://setuptools.pypa.io/en/latest/pkg_resources.html. The pkg_resources package is slated for removal as early as 2025-11-30. Refrain from using this package or pin to Setuptools<81.
+    import pkg_resources
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+=========================== short test summary info ============================
+SKIPPED [4] tests/conftest.py:133: 'gdb' 명령이 없음
+SKIPPED [1] tests/test_week13.py:145: 도구가 -O1 입력을 명시적으로 거부함 (허용되는 처리): ter] 거부: 계측할 수 없는 메모리 간접 호출 32개 (예: 0x402a14 call qword ptr [rax], 0x402c93 call qword ptr [rax], 0x402ca2 call qword ptr [rax + 8]). -O1 이상 최적화 빌드로 보임 → 보호가 불완전하므로 거부 (-O0 로 다시 빌드하거나 --allow-partial)
+SKIPPED [1] tests/test_week13.py:145: 도구가 -O2 입력을 명시적으로 거부함 (허용되는 처리): 측할 수 없는 메모리 간접 호출 26개 (예: 0x4012d0 call qword ptr [rax + 0x10], 0x401440 call qword ptr [rax], 0x401466 call qword ptr [rax + 0x18]). -O1 이상 최적화 빌드로 보임 → 보호가 불완전하므로 거부 (-O0 로 다시 빌드하거나 --allow-partial)
+SKIPPED [1] tests/test_week13.py:156: 도구가 PIE 를 명시적으로 거부함 (허용되는 처리):  from using this package or pin to Setuptools<81.
+  import pkg_resources
+[VRewriter] 거부: PIE(ET_DYN) 입력은 지원하지 않음: vtable 주소가 실행 시 재배치되어 immediate 패치·고정 VA vtsec 이 성립하지 않는다. -no-pie -fno-pie 로 다시 빌드할 것
+=================== 92 passed, 7 skipped, 1 warning in 9.00s ===================

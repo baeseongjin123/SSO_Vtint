@@ -1,0 +1,42 @@
+<WORKSPACE>/vtint-venv/lib/python3.12/site-packages/capstone/__init__.py:380: UserWarning: pkg_resources is deprecated as an API. See https://setuptools.pypa.io/en/latest/pkg_resources.html. The pkg_resources package is slated for removal as early as 2025-11-30. Refrain from using this package or pin to Setuptools<81.
+  import pkg_resources
+built: <WORKSPACE>/SSO_Vtint/out/victim_vuln
+ld: warning: /tmp/tmpomkznvnj/check.elf has a LOAD segment with RWX permissions
+# 취약 바이너리 컴파일 …
+
+# VTint 파이프라인 (exe → PEParser[ELF] → BitCover → VRewriter)
+
+┌─ [1] ELFParser ─ ELF 파싱 · 후보 vtable 식별
+│   후보 vtable _ZTV7Derived   @0x402028  (addr_point 0x402038, slot0=0x4011d0)
+│   후보 vtable _ZTV4Base      @0x402050  (addr_point 0x402060, slot0=0x4011b6)
+├─ [2] BitCover ─ 디스어셈블 · 가상호출/참조 식별
+│   가상호출 @0x401564  (call rdx)  계측윈도우 @0x401557 6B
+│   vtable 참조 4곳(생성자 vfptr 대입) 패치 예정
+└─ [3] VRewriter ─ vtsec 이전 · ID · 트램펄린 삽입
+    ID=0xf24442a5bf38d858  vtsec=0x500000  code=0x600000
+    이전 _ZTV7Derived   0x402028 → 0x500008
+    이전 _ZTV4Base      0x402050 → 0x500030
+    보호 바이너리: <WORKSPACE>/SSO_Vtint/out/victim_hardened
+
+
+# 검증 사례 · 보호 전/후 판정표
+
+  시나리오    │ 보호 전 (victim_vuln)           │ 보호 후 (victim_hardened)             │ 결과
+  ────────┼──────────────────────────────┼────────────────────────────────────┼────
+  normal  │ 정상 종료(rc=0)                  │ 정상 종료(rc=0)                        │ ✔
+  inject  │ 제어흐름 탈취(rc=66)               │ 탐지·차단(READONLY)(rc=99)             │ ✔
+  rodata  │ 제어흐름 탈취(rc=66)               │ 탐지·차단(ID)(rc=99)                   │ ✔
+
+# 판정 근거(보호 후)
+
+  [normal]
+    보호 전: DERIVED RUN
+    보호 후: DERIVED RUN
+  [inject]
+    보호 전: HIJACKED (공격자 함수 실행)
+    보호 후: VTINT DETECTED READONLY vfptr=0x00000000251dc2b0 region=[rw-p]
+  [rodata]
+    보호 전: HIJACKED (공격자 함수 실행)
+    보호 후: VTINT DETECTED ID vfptr=0x00000000004020b8 region=[r--p]
+
+종합: 모든 시나리오 기대 결과와 일치 ✔

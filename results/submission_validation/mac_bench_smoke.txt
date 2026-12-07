@@ -1,0 +1,26 @@
+<WORKSPACE>/vtint-venv/lib/python3.12/site-packages/capstone/__init__.py:380: UserWarning: pkg_resources is deprecated as an API. See https://setuptools.pypa.io/en/latest/pkg_resources.html. The pkg_resources package is slated for removal as early as 2025-11-30. Refrain from using this package or pin to Setuptools<81.
+  import pkg_resources
+# 빌드·재작성
+# 측정: bm (2 라운드)
+  [bm] round 1/2
+  [bm] round 2/2
+# 측정: bm_many (2 라운드)
+  [many] round 1/2
+  [many] round 2/2
+완료: <WORKSPACE>/SSO_Vtint/results/local/mac_bench/bench.csv <WORKSPACE>/SSO_Vtint/results/local/mac_bench/bench_many.csv <WORKSPACE>/SSO_Vtint/results/local/mac_bench/bench_meta.txt
+# 14주차 벤치 메타 (2026-12-07 12:07:03 KST)
+uname -m      : x86_64
+kernel        : 6.18.64
+g++           : g++ (Debian 14.2.0-19) 14.2.0
+python/lief   : 3.12.16 lief 0.15.1- capstone 5.0.1 pyelftools 0.31
+git           : 7367d3f
+flags         : -std=c++17 -O0 -no-pie -fno-pie -fno-devirtualize -fno-devirtualize-speculatively
+rounds        : 2 (many: 2)
+calls         : plain/fast 1000000, slow 20000
+
+[bm/fast] hooked_vcalls=1 patched_refs=4 vtsec_size=88 moved_vtables=2
+[bm/slow] hooked_vcalls=1 patched_refs=4 vtsec_size=88 moved_vtables=2
+[bm] sum(1000 calls) plain=501500 fast=501500 slow=501500
+[many/fast] hooked_vcalls=1 patched_refs=402 vtsec_size=17840 moved_vtables=201
+[many/slow] hooked_vcalls=1 patched_refs=402 vtsec_size=17840 moved_vtables=201
+[many] sum(1000 calls) plain=698500 fast=698500 slow=698500

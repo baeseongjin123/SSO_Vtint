@@ -12,22 +12,22 @@
   입력: g++ -O0 -no-pie 로 만든 ELF 실행 파일 (보호 전)
      │
      ▼
- ① PEParser (tools/elfparser.py, ELFParser 클래스)
+ ① PEParser (src/tools/elfparser.py, ELFParser 클래스)
      │   섹션·심볼을 읽어 "후보 vtable 그룹" 목록을 만든다
      ▼
- ② BitCover (tools/bitcover.py)
+ ② BitCover (src/tools/bitcover.py)
      │   기계어를 디스어셈블해 "가상 호출 지점"과 "vtable 주소 참조(코드·데이터)"를 찾는다
      ▼
- ③ 입력 검사 (tools/vrewriter.py, check_supported)          ← 13주차 신규
+ ③ 입력 검사 (src/tools/vrewriter.py, check_supported)          ← 13주차 신규
      │   보호할 수 없는 입력이면 여기서 종료 코드 3으로 멈춘다
      ▼
- ④ VRewriter (tools/vrewriter.py, VRewriter.rewrite)
+ ④ VRewriter (src/tools/vrewriter.py, VRewriter.rewrite)
      │   vtable 을 vtsec 으로 옮기고, 참조를 패치하고, 가상 호출마다 트램펄린을 단다
      ▼
   출력: 보호된 ELF 실행 파일
      │
      ▼  (실행할 때)
- ⑤ 검사 루틴 (runtime/vtint_check.c, __vtint_check)
+ ⑤ 검사 루틴 (src/runtime/vtint_check.c, __vtint_check)
          가상 호출 직전마다 실행되어 vptr 가 가리키는 곳을 검사한다
 ```
 
@@ -36,9 +36,9 @@
 실행 명령은 12주차와 같다.
 
 ```bash
-python3 tools/vrewriter.py out/victim_vuln out/victim_hardened     # ①~④ 한 번에
-python3 tools/vtint.py pipeline out/victim_vuln out/victim_hardened # 같은 일 + 단계별 출력
-python3 tools/vtint.py demo --build                                 # 고정 사례 3종 보호 전·후 비교표
+python3 src/tools/vrewriter.py out/victim_vuln out/victim_hardened     # ①~④ 한 번에
+python3 src/tools/vtint.py pipeline out/victim_vuln out/victim_hardened # 같은 일 + 단계별 출력
+python3 src/tools/vtint.py demo --build                                 # 고정 사례 3종 보호 전·후 비교표
 ```
 
 ### 파트 사이에 오가는 데이터
@@ -57,7 +57,7 @@ python3 tools/vtint.py demo --build                                 # 고정 사
 
 ## ① PEParser — vtable 후보 찾기
 
-**파일**: `tools/elfparser.py` · **클래스**: `ELFParser` · **주요 함수**: `find_candidate_vtables()` → `_symbol_vtable_groups()` / `_scan_vtables()`
+**파일**: `src/tools/elfparser.py` · **클래스**: `ELFParser` · **주요 함수**: `find_candidate_vtables()` → `_symbol_vtable_groups()` / `_scan_vtables()`
 
 원논문의 PEParser 를 ELF 에 맞춘 것이라 이름이 ELFParser 다.
 
@@ -120,7 +120,7 @@ _ZTV2M3 (struct M3 : PA, PB, PC)              _ZTV2VD (struct VD : VL, VR, 가�
 
 ## ② BitCover — 가상 호출과 vtable 참조 찾기
 
-**파일**: `tools/bitcover.py` · **클래스**: `BitCover` · **주요 함수**: `analyze()`, `_match_vcall()`, `data_refs()`, `run()`
+**파일**: `src/tools/bitcover.py` · **클래스**: `BitCover` · **주요 함수**: `analyze()`, `_match_vcall()`, `data_refs()`, `run()`
 
 ### 하는 일
 capstone 으로 실행 영역을 디스어셈블해서 세 가지를 찾는다.
@@ -184,7 +184,7 @@ call rdx              ; 가상 호출
 
 ## ③ 입력 검사 — 보호할 수 없는 입력 거부 (13주차 신규)
 
-**파일**: `tools/vrewriter.py` · **함수**: `check_supported()`, 예외 `UnsupportedInput` · **호출 위치**: `VRewriter.__init__` 마지막 줄 (재작성 시작 전)
+**파일**: `src/tools/vrewriter.py` · **함수**: `check_supported()`, 예외 `UnsupportedInput` · **호출 위치**: `VRewriter.__init__` 마지막 줄 (재작성 시작 전)
 
 ### 하는 일
 ①②의 결과를 보고, 보호 바이너리를 만들어도 **보호가 안 되거나 결과물이 깨지는 입력**이면 아무것도 쓰지 않고 멈춘다. 12주차에는 이런 입력도 "성공"으로 끝나서, 사용자는 보호됐다고 믿게 됐다(C12, C13).
@@ -220,7 +220,7 @@ call rdx              ; 가상 호출
 
 ## ④ VRewriter — 보호 바이너리 만들기
 
-**파일**: `tools/vrewriter.py` · **클래스**: `VRewriter` · **주요 함수**: `rewrite()`, `build_trampoline()`, `build_check_blob()`
+**파일**: `src/tools/vrewriter.py` · **클래스**: `VRewriter` · **주요 함수**: `rewrite()`, `build_trampoline()`, `build_check_blob()`
 
 ### 하는 일
 원본 바이너리에 새 세그먼트 두 개를 더하고, 기존 코드·데이터 몇 곳을 고쳐서 보호 바이너리를 쓴다(LIEF 사용).
@@ -240,7 +240,7 @@ call rdx              ; 가상 호출
 - 그룹마다 **모든 주소점의 새 주소**를 계산해 `newpoint`(옛 주소점 → 새 주소점) 표를 만든다.
 
 **2단계 — 검사 코드와 트램펄린** (R3, R10)
-- `build_check_blob()`이 ⑤(`runtime/vtint_check.c`)를 gcc 로 컴파일해 0x600000 에 놓일 바이트 덩어리를 만든다. 이때 `-DVTINT_ID=…`(1단계의 ID)와 `-DVTSEC_START/-DVTSEC_END`(vtsec 범위, ⑤의 빠른 경로용)를 넣는다.
+- `build_check_blob()`이 ⑤(`src/runtime/vtint_check.c`)를 gcc 로 컴파일해 0x600000 에 놓일 바이트 덩어리를 만든다. 이때 `-DVTINT_ID=…`(1단계의 ID)와 `-DVTSEC_START/-DVTSEC_END`(vtsec 범위, ⑤의 빠른 경로용)를 넣는다.
 - 가상 호출 지점마다 트램펄린을 만들고, 원래 윈도우는 `jmp 트램펄린` + `nop`으로 바꿔 친다.
 
 트램펄린 (13주차):
@@ -289,7 +289,7 @@ jmp  <원래 윈도우 다음 명령>
 
 ## ⑤ 검사 루틴 — 실행 중 vptr 검사
 
-**파일**: `runtime/vtint_check.c` · **함수**: `__vtint_check(vtbl)`, `scan_maps()`, `detected()`
+**파일**: `src/runtime/vtint_check.c` · **함수**: `__vtint_check(vtbl)`, `scan_maps()`, `detected()`
 **빌드**: ④가 `-ffreestanding -nostdlib`로 컴파일 → libc 없이 시스템 콜을 직접 부른다(검사 중에 프로그램의 libc 상태를 건드리지 않기 위해).
 
 ### 하는 일
@@ -349,12 +349,12 @@ jmp  <원래 윈도우 다음 명령>
 
 | 파트 | 파일 | 함수 / 위치 |
 |---|---|---|
-| ① PEParser | `tools/elfparser.py` | `ELFParser._load_symbols`, `_ro_section_of`, `find_candidate_vtables`, `_symbol_vtable_groups`, `_scan_vtables` |
-| ② BitCover | `tools/bitcover.py` | `BitCover.analyze`, `_match_vcall` (`BACKTRACK = 64`), `data_refs`, `run` |
-| ③ 입력 검사 | `tools/vrewriter.py` | `UnsupportedInput`, `check_supported` |
-| ④ VRewriter | `tools/vrewriter.py` | `VRewriter.rewrite` (1·2·3·3b·4단계), `build_trampoline` (`CALLER_SAVED`), `build_check_blob` |
-| ⑤ 검사 루틴 | `runtime/vtint_check.c` | `__vtint_check`, `scan_maps`, `lp_*`(줄 파서), `detected` |
-| 실행 도구 | `tools/vtint.py` | `pipeline`, `judge`, `demo` (거부 시 종료 코드 3 처리) |
+| ① PEParser | `src/tools/elfparser.py` | `ELFParser._load_symbols`, `_ro_section_of`, `find_candidate_vtables`, `_symbol_vtable_groups`, `_scan_vtables` |
+| ② BitCover | `src/tools/bitcover.py` | `BitCover.analyze`, `_match_vcall` (`BACKTRACK = 64`), `data_refs`, `run` |
+| ③ 입력 검사 | `src/tools/vrewriter.py` | `UnsupportedInput`, `check_supported` |
+| ④ VRewriter | `src/tools/vrewriter.py` | `VRewriter.rewrite` (1·2·3·3b·4단계), `build_trampoline` (`CALLER_SAVED`), `build_check_blob` |
+| ⑤ 검사 루틴 | `src/runtime/vtint_check.c` | `__vtint_check`, `scan_maps`, `lp_*`(줄 파서), `detected` |
+| 실행 도구 | `src/tools/vtint.py` | `pipeline`, `judge`, `demo` (거부 시 종료 코드 3 처리) |
 
 ## 부록 C. 검증 결과 (Docker `vtint-env`, Ubuntu 22.04, g++ 11.4)
 
@@ -365,4 +365,4 @@ jmp  <원래 윈도우 다음 명령>
 | w13 가상 호출 계측 | 18 / 32 | 32 / 32 |
 | K 계측 범위 검사 탐지 | 5 / 11 | 11 / 11 |
 
-원본: `docs/results/week13/`(수정 전), `docs/results/week13_after/`(수정 후).
+원본: `results/week13/`(수정 전), `results/week13_after/`(수정 후).

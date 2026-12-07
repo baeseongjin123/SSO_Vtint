@@ -1,8 +1,8 @@
 # 13주차 추가 검증 사례와 반례 목록
 
-> 테스트: `tests/test_week13.py` (대상 `tests/week13/w13_main.cpp`) + 12주차 실패 4건
+> 테스트: `tests/test_week13.py` (대상 `cases/extra/week13/w13_main.cpp`) + 12주차 실패 4건
 > 실행: 2026-11-24, Docker `vtint-env` (Ubuntu 22.04, g++ 11.4, LIEF 0.15.1), 기준 코드 `tests` 브랜치 `5afe7af`
-> 결과 원본: `docs/results/week13/` (`week13_results.md`, `pytest_week13.txt`, `logs/`)
+> 결과 원본: `results/week13/` (`week13_results.md`, `pytest_week13.txt`, `logs/`)
 > 구현 담당용 수정 요청: [`HANDOFF_구현팀.md`](HANDOFF_구현팀.md) (R 번호로 연결)
 
 ## 1. 반례를 찾은 방법

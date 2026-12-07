@@ -1,6 +1,6 @@
 """C. 검사 루틴 단위 테스트.
 
-runtime/vtint_check.c 를 VRewriter 와 같은 옵션으로 컴파일해 tests/unit/check_harness.c 와 링크하고,
+src/runtime/vtint_check.c 를 VRewriter 와 같은 옵션으로 컴파일해 tests/unit/check_harness.c 와 링크하고,
 케이스마다 subprocess 로 실행한다 (실패 경로가 exit(99) 라서 한 프로세스에 한 케이스).
 
 판정: 종료 코드 + 탐지 줄 형식 + 탐지 줄 vfptr == 하네스가 출력한 ADDR.
@@ -30,7 +30,7 @@ def harness(tmp_path_factory):
     require_tool("gcc")
     d = tmp_path_factory.mktemp("unit")
     obj = d / "check.o"
-    sh("gcc", f"-DVTINT_ID={TEST_ID:#x}UL", *CHECK_CFLAGS, "-c", ROOT / "runtime" / "vtint_check.c", "-o", obj)
+    sh("gcc", f"-DVTINT_ID={TEST_ID:#x}UL", *CHECK_CFLAGS, "-c", ROOT / "src" / "runtime" / "vtint_check.c", "-o", obj)
     exe = d / "check_harness"
     sh("gcc", "-O0", "-no-pie", "-fno-pie", f"-DVTINT_ID={TEST_ID:#x}UL",
        TESTS / "unit" / "check_harness.c", obj, "-o", exe)
