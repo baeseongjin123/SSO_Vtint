@@ -1,0 +1,9 @@
+# 호스트 측정 조건 (측정 직전, 2026-12-03 22:58:24 KST)
+기기          : MacBook (Apple M3), RAM 16GB
+macOS         : 15.7.4 (arm64)
+Docker Desktop: 4.42.1, Engine 28.2.2, VM 8 CPU / 7.65GiB
+amd64 에뮬레이션: Rosetta (VM 안 amd64 프로세스 exe=/run/rosetta/rosetta 로 확인)
+전원          : Now drawing from 'AC Power'
+부하          : load averages: 2.53 2.18 2.41
+Chrome 프로세스: 잔존(백그라운드, CPU 상위 아님)
+저장소 커밋  : 6657850 (VTintver2), 작업트리에 tests/bench/ 추가(미커밋)

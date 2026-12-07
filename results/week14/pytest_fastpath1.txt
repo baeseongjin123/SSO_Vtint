@@ -1,0 +1,17 @@
+........................................................................ [ 72%]
+........................sss                                              [100%]
+=============================== warnings summary ===============================
+../usr/local/lib/python3.10/dist-packages/capstone/__init__.py:379
+  /usr/local/lib/python3.10/dist-packages/capstone/__init__.py:379: DeprecationWarning: The distutils package is deprecated and slated for removal in Python 3.12. Use setuptools or check PEP 632 for potential alternatives
+    import distutils.sysconfig
+
+../usr/local/lib/python3.10/dist-packages/capstone/__init__.py:379
+  /usr/local/lib/python3.10/dist-packages/capstone/__init__.py:379: DeprecationWarning: The distutils.sysconfig module is deprecated, use sysconfig instead
+    import distutils.sysconfig
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+=========================== short test summary info ============================
+SKIPPED [1] tests/test_week13.py:145: 도구가 -O1 입력을 명시적으로 거부함 (허용되는 처리): ter] 거부: 계측할 수 없는 메모리 간접 호출 32개 (예: 0x402da2 call qword ptr [rax], 0x40301f call qword ptr [rax], 0x40302e call qword ptr [rax + 8]). -O1 이상 최적화 빌드로 보임 → 보호가 불완전하므로 거부 (-O0 로 다시 빌드하거나 --allow-partial)
+SKIPPED [1] tests/test_week13.py:145: 도구가 -O2 입력을 명시적으로 거부함 (허용되는 처리): 측할 수 없는 메모리 간접 호출 32개 (예: 0x4014c6 call qword ptr [rax + 0x10], 0x401677 call qword ptr [rax], 0x401686 call qword ptr [rax + 0x18]). -O1 이상 최적화 빌드로 보임 → 보호가 불완전하므로 거부 (-O0 로 다시 빌드하거나 --allow-partial)
+SKIPPED [1] tests/test_week13.py:156: 도구가 PIE 를 명시적으로 거부함 (허용되는 처리): [VRewriter] 거부: PIE(ET_DYN) 입력은 지원하지 않음: vtable 주소가 실행 시 재배치되어 immediate 패치·고정 VA vtsec 이 성립하지 않는다. -no-pie -fno-pie 로 다시 빌드할 것
+96 passed, 3 skipped, 2 warnings in 16.24s

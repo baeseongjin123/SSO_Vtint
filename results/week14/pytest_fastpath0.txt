@@ -1,0 +1,47 @@
+........................................................................ [ 72%]
+........F...............sss                                              [100%]
+=================================== FAILURES ===================================
+________________________ test_G_week13[N_fd_exhausted] _________________________
+
+w13 = {'plain': PosixPath('/tmp/pytest-of-root/pytest-0/w130/w13_plain'), 'vtint': PosixPath('/tmp/pytest-of-root/pytest-0/w130/w13_hardened')}
+mode = 'N_fd_exhausted'
+
+    @pytest.mark.parametrize("mode", list(EXPECT), ids=list(EXPECT))
+    def test_G_week13(w13, mode):
+        kind, check, desc = EXPECT[mode]
+        before = run(w13["plain"], mode, log_name=f"G_{mode}_plain")
+        after = run(w13["vtint"], mode, log_name=f"G_{mode}_vtint")
+        _ROWS.append((mode, desc, kind, check, before, after))
+    
+        # 보호 전: 모든 모드가 정상 종료해야 테스트 프로그램이 올바른 것
+        assert before.signal is None and before.exit_code == EXIT_OK, f"보호 전부터 비정상: {before.summary()}"
+        assert after.signal is None, f"보호 후 크래시 (시그널 {after.signal}) — 정상 동작을 깨뜨림\n{after.output}"
+        assert not after.timed_out, "보호 후 시간 초과"
+        assert MSG_HIJACKED not in after.output
+    
+        if kind in ("normal", "limit"):
+>           assert MSG_DETECTED not in after.output, f"오탐: {_first_line(after, MSG_DETECTED)}"
+E           AssertionError: 오탐: VTINT DETECTED READONLY vfptr=0x0000000000500478 region=[maps-unavailable]
+E           assert 'VTINT DETECTED' not in 'VTINT DETEC...available]\n'
+E             
+E             'VTINT DETECTED' is contained here:
+E               VTINT DETECTED READONLY vfptr=0x0000000000500478 region=[maps-unavailable]
+E             ? ++++++++++++++
+
+tests/test_week13.py:110: AssertionError
+=============================== warnings summary ===============================
+../usr/local/lib/python3.10/dist-packages/capstone/__init__.py:379
+  /usr/local/lib/python3.10/dist-packages/capstone/__init__.py:379: DeprecationWarning: The distutils package is deprecated and slated for removal in Python 3.12. Use setuptools or check PEP 632 for potential alternatives
+    import distutils.sysconfig
+
+../usr/local/lib/python3.10/dist-packages/capstone/__init__.py:379
+  /usr/local/lib/python3.10/dist-packages/capstone/__init__.py:379: DeprecationWarning: The distutils.sysconfig module is deprecated, use sysconfig instead
+    import distutils.sysconfig
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+=========================== short test summary info ============================
+FAILED tests/test_week13.py::test_G_week13[N_fd_exhausted] - AssertionError: ...
+SKIPPED [1] tests/test_week13.py:145: 도구가 -O1 입력을 명시적으로 거부함 (허용되는 처리): ter] 거부: 계측할 수 없는 메모리 간접 호출 32개 (예: 0x402da2 call qword ptr [rax], 0x40301f call qword ptr [rax], 0x40302e call qword ptr [rax + 8]). -O1 이상 최적화 빌드로 보임 → 보호가 불완전하므로 거부 (-O0 로 다시 빌드하거나 --allow-partial)
+SKIPPED [1] tests/test_week13.py:145: 도구가 -O2 입력을 명시적으로 거부함 (허용되는 처리): 측할 수 없는 메모리 간접 호출 32개 (예: 0x4014c6 call qword ptr [rax + 0x10], 0x401677 call qword ptr [rax], 0x401686 call qword ptr [rax + 0x18]). -O1 이상 최적화 빌드로 보임 → 보호가 불완전하므로 거부 (-O0 로 다시 빌드하거나 --allow-partial)
+SKIPPED [1] tests/test_week13.py:156: 도구가 PIE 를 명시적으로 거부함 (허용되는 처리): [VRewriter] 거부: PIE(ET_DYN) 입력은 지원하지 않음: vtable 주소가 실행 시 재배치되어 immediate 패치·고정 VA vtsec 이 성립하지 않는다. -no-pie -fno-pie 로 다시 빌드할 것
+1 failed, 95 passed, 3 skipped, 2 warnings in 17.49s

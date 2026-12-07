@@ -1,0 +1,22 @@
+{
+  "id": "0xf00127fb1e277460",
+  "vtsec_va": "0x500000",
+  "code_va": "0x600000",
+  "check_va": "0x6000da",
+  "moved_vtables": [
+    {
+      "name": "_ZTV1D",
+      "old": "0x402008",
+      "new": "0x500008"
+    },
+    {
+      "name": "_ZTV1B",
+      "old": "0x402030",
+      "new": "0x500030"
+    }
+  ],
+  "hooked_vcalls": 1,
+  "patched_refs": 4,
+  "patched_data_refs": 0,
+  "vtsec_size": 88
+}
