@@ -2,7 +2,7 @@
 
 > 정리: 정정훈 · 2026-12-03
 > 대상: (1) 14주차 본측정 — 검사 방식 3수준별 가상 호출 비용(각 30회)과 빠른 경로 끔/켬 판정 비교, (2) 12주차~14주차에 같은 테스트 묶음(`./test.sh`, 99개)을 돌린 결과 5회분
-> 본측정 스크립트·규칙: `experiments/README.md`, `experiments/bench/run_main.sh` / 원본 데이터: `results/week14/`
+> 본측정 스크립트·규칙: `experiments/README.md`, `experiments/bench/run_main.sh` / 원본 데이터: `docs/results/week14/`
 > 그래프 원본: `docs/week14/figures/` (`make_figures.py`로 다시 생성 가능, 외부 라이브러리 불필요)
 
 ## 0. 데이터 출처와 실행 조건
@@ -14,8 +14,8 @@
 | R2 | 13주차 수정 후 | Docker `vtint-env`, 호스트 Win11 + WSL2 커널 5.15.167.4 (2026-11-29) | `ef63f1c` (R1~R12 수정) | `./test.sh` | `docs/results/week13_after/pytest_output.txt` |
 | R3 | 14주차 재현 A | 팀원1, Docker `vtint-env` (이미지 새로 빌드, 레이어 캐시 사용) | `VTintver2` 최신 | `./docker-test.sh` | 팀원 제출 `teamate1_test_result.txt`, `teamate1_before_after.md` |
 | R4 | 14주차 재현 B | 팀원2, macOS 호스트, 컨테이너 커널 6.8.0-100-generic x86_64 | `VTintver2` 최신 | `./docker-test.sh`, `pytest` | 팀원 제출 `teamate2_docker-test_output_mac.txt`, `teamate2_pytest_output_mac.txt`, `teamate2_before_after_mac.md`, `teamate2_env_mac.txt` |
-| M1 | 14주차 본측정 (성능) | Docker `vtint-env`, 호스트 Win11 + WSL2 커널 6.6.87.2, Intel Core Ultra 9 185H (22코어), 2026-12-03 | `6657850` + `experiments/` 추가, `tools/`·`runtime/` 변경 없음 | `bash experiments/bench/run_main.sh` | `results/week14/bench_raw.csv`, `bench_summary.csv`, `bench_env.txt`, `bench_run.log` |
-| M2 | 14주차 본측정 (판정, 보조) | M1과 같은 환경 | 같음 | `VTINT_FASTPATH=0` / `1` 로 `pytest` 전체 | `results/week14/pytest_fastpath0.txt`, `pytest_fastpath1.txt` |
+| M1 | 14주차 본측정 (성능) | Docker `vtint-env`, 호스트 Win11 + WSL2 커널 6.6.87.2, Intel Core Ultra 9 185H (22코어), 2026-12-03 | `6657850` + `experiments/` 추가, `tools/`·`runtime/` 변경 없음 | `bash experiments/bench/run_main.sh` | `docs/results/week14/bench_raw.csv`, `bench_summary.csv`, `bench_env.txt`, `bench_run.log` |
+| M2 | 14주차 본측정 (판정, 보조) | M1과 같은 환경 | 같음 | `VTINT_FASTPATH=0` / `1` 로 `pytest` 전체 | `docs/results/week14/pytest_fastpath0.txt`, `pytest_fastpath1.txt` |
 
 공통 고정값: Ubuntu 22.04 이미지, Python 3.10.12, pytest 8.3.3, g++ 11.4.0, LIEF 0.15.1, capstone 5.0.1, pyelftools 0.31, 컴파일 옵션 `-O0 -no-pie -fno-pie -fno-devirtualize -fno-stack-protector -Wl,-z,relro,-z,now`.
 

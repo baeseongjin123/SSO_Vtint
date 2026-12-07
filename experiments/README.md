@@ -30,7 +30,7 @@ VTint 검사가 가상 호출 비용을 얼마나 늘리는가, 그리고 13주�
 
 ```powershell
 docker run --rm -v "${PWD}:/work" vtint-env bash experiments/bench/run_main.sh
-docker run --rm -v "${PWD}:/work" vtint-env python3 experiments/bench/summarize.py results/week14/bench_raw.csv
+docker run --rm -v "${PWD}:/work" vtint-env python3 experiments/bench/summarize.py docs/results/week14/bench_raw.csv
 ```
 
 보조 지표(판정 정확도): 빠른 경로를 끈 상태로 전체 테스트를 돌려 fast와 판정이 같은지 본다. `N_fd_exhausted`만 fail-closed로 탈락하는 것이 기대값이다.
@@ -41,4 +41,4 @@ docker run --rm --cap-add=SYS_PTRACE --security-opt seccomp=unconfined -e VTINT_
 
 ## 결과 위치
 
-`results/week14/`: `bench_raw.csv`(원본), `bench_summary.csv`(요약), `bench_env.txt`(환경·커밋), `bench_run.log`, `bench_meta_*.json`(계측 지점 수), `pytest_fastpath0.txt`(보조 지표)
+`docs/results/week14/`: `bench_raw.csv`(원본), `bench_summary.csv`(요약), `bench_env.txt`(환경·커밋), `bench_run.log`, `bench_meta_*.json`(계측 지점 수), `pytest_fastpath0.txt`(보조 지표)

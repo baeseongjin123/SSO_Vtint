@@ -79,7 +79,7 @@ open(os.path.join(OUT, "fig2_groups_before_after.svg"), "w", encoding="utf-8").w
 
 # ---------- 그림 3: 예비 측정 가상 호출 1회당 시간 (로그 축 점 그림) ----------
 import csv
-RAW = os.path.join(OUT, "..", "..", "..", "results", "week14", "bench_raw.csv")
+RAW = os.path.join(OUT, "..", "..", "results", "week14", "bench_raw.csv")
 bench = {}
 for r in csv.DictReader(open(RAW)):
     if int(r["rep"]) > 0:  # rep=0 은 예열(측정 전에 제외하기로 정함)
@@ -110,6 +110,6 @@ for k, lev in enumerate(("plain", "fast", "slow")):
     else:
         b += t(lx(vals[-1])+12, y+4, f"중앙값 {md:,.2f} ns{ratio}", 12)
 b += t(L, top+3*rowh+34, "점 = 개별 실행, 검은 막대 = 중앙값, 선 = 최소~최대", 10, TXT2)
-b += t(L, H-12, "출처: results/week14/bench_raw.csv, Docker vtint-env, 호스트 Win11 + WSL2 6.6, Intel Core Ultra 9 185H", 10, TXT2)
+b += t(L, H-12, "출처: docs/results/week14/bench_raw.csv, Docker vtint-env, 호스트 Win11 + WSL2 6.6, Intel Core Ultra 9 185H", 10, TXT2)
 open(os.path.join(OUT, "fig3_bench_main.svg"), "w", encoding="utf-8").write(svg(W, H, b))
 print("ok")

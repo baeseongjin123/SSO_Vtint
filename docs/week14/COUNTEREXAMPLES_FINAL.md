@@ -19,7 +19,7 @@
 
 - 12주차에 실패한 4건(`E2_multi_base2`, `E5_first`, `E5_all`, `C14_big_maps`)은 원인을 추적해 C4·C5·C9에 합쳤다.
 - 고정 사례 3종(정상·위반·경계)과 tc1~tc3는 11주차부터 14주차 재현까지 입력·기대값을 바꾸지 않았고 매번 기대와 일치했다. 반례가 아니다.
-- 14주차에 새로 발견된 반례는 없다. 두 팀원 환경 재현에서 13주차 수정 후와 같은 결과(96 통과 / 3 skip / 0 실패)가 나왔고, 14주차 본측정 PC에서도 같았다(`results/week14/pytest_fastpath1.txt`).
+- 14주차에 새로 발견된 반례는 없다. 두 팀원 환경 재현에서 13주차 수정 후와 같은 결과(96 통과 / 3 skip / 0 실패)가 나왔고, 14주차 본측정 PC에서도 같았다(`docs/results/week14/pytest_fastpath1.txt`).
 
 ## 2. 반례 목록
 
@@ -55,7 +55,7 @@
 | R6만 적용 (R3 없이) | `N_vdtor`·`N_args` 크래시 재현 | C3은 C6 수정과 함께 고쳐야 함 |
 | `VTINT_FAILSAFE=0` | `N_lib_object` ID 오탐 재현 | C11의 원인이 페일세이프 부재임 |
 | `VTINT_FASTPATH=0` (13주차: `N_small_stack`, `N_many_maps`, `N_fd_exhausted` 3개 비교) | 앞의 둘은 정상 / 0, `N_fd_exhausted`는 `READONLY region=[maps-unavailable]` / 99 | C2·C9는 버퍼 수정으로, C10은 빠른 경로로 해결됨. 끄면 fail-closed 정책대로 탈락 |
-| `VTINT_FASTPATH=0` (14주차 본측정: 테스트 99개 전체) | 95 통과 / 1 실패 / 3 skip, 실패는 `N_fd_exhausted` 하나 (`vfptr=0x500478 region=[maps-unavailable]`) | 빠른 경로가 판정을 바꾸는 곳은 C10 하나뿐. 다른 반례 수정은 빠른 경로에 기대지 않음 (`results/week14/pytest_fastpath0.txt`) |
+| `VTINT_FASTPATH=0` (14주차 본측정: 테스트 99개 전체) | 95 통과 / 1 실패 / 3 skip, 실패는 `N_fd_exhausted` 하나 (`vfptr=0x500478 region=[maps-unavailable]`) | 빠른 경로가 판정을 바꾸는 곳은 C10 하나뿐. 다른 반례 수정은 빠른 경로에 기대지 않음 (`docs/results/week14/pytest_fastpath0.txt`) |
 
 출처: `docs/week13/WORKLOG_구현.md`, 13주차 보고서 3절, 14주차 `docs/week14/EXPERIMENT_RESULTS.md` 표 5.
 

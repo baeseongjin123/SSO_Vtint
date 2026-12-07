@@ -1,4 +1,4 @@
-"""bench_raw.csv → 수준별 중앙값·IQR·최소·최대 (rep=0 예열 제외). 사용: python3 summarize.py results/week14/bench_raw.csv"""
+"""bench_raw.csv → 수준별 중앙값·IQR·최소·최대 (rep=0 예열 제외). 사용: python3 summarize.py docs/results/week14/bench_raw.csv"""
 import csv, sys, statistics as st
 def q(xs, p):  # 선형 보간 사분위수 (numpy 기본값과 같음)
     xs = sorted(xs); k = (len(xs) - 1) * p; f = int(k); c = min(f + 1, len(xs) - 1)
