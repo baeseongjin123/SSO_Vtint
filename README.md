@@ -8,17 +8,15 @@
 
 | 위치 | 내용 |
 |---|---|
-| [report/final_report.pdf](report/final_report.pdf) | 최종 보고서 (week14 최신 원본 유지) |
+| [report/final_report.pdf](report/final_report.pdf) | 최종 보고서 |
 | [src/tools/](src/tools/) | ELFParser, BitCover, VRewriter, CLI |
 | [src/runtime/](src/runtime/) | 주입되는 검사 루틴·링커 스크립트 |
-| [cases/fixed/](cases/fixed/README.md) | 11주차 고정 사례 3종 |
-| [cases/extra/](cases/extra/README.md) | 12주차 추가 사례·13주차 반례 |
+| [cases/fixed/](cases/fixed/) | 11주차 고정 사례 3종 |
+| [cases/extra/](cases/extra/) | 12주차 추가 사례·13주차 반례 |
 | [experiments/](experiments/README.md) | 14주차 실험 및 Mac 벤치 스크립트 |
-| [results/](results/README.md) | 비교 로그·실험 결과·그래프 |
+| [results/](results/) | 비교 로그·실험 결과·그래프 |
 | [docs/](docs/IMPLEMENTATION.md) | 설계·반례·작업 및 AI 활용 기록 |
 | [tests/](tests/README.md) | pytest 자동 검증 및 빌드·결과 보관 |
-
-[자료 출처·이동 경로·누락 항목](docs/SUBMISSION_STATUS.md)과 [이번 정리의 검증 기록](docs/VALIDATION.md)을 함께 확인하세요. 기존 본측정 원본 8개는 저장소에 없어 결과표와 새 측정 데이터를 섞지 않았습니다.
 
 ## 환경
 
@@ -37,7 +35,6 @@ bash docker-run.sh
 bash docker-test.sh
 ```
 
-위 clone 명령은 제출 브랜치를 원격에 게시한 뒤 사용할 수 있습니다. 압축본을 받은 경우 압축을 풀고 저장소 루트에서 두 Bash 명령을 실행하세요.
 Apple Silicon의 Bash 래퍼 사용 시 `DOCKER_DEFAULT_PLATFORM=linux/amd64`를 설정하세요.
 
 Windows PowerShell:
@@ -94,6 +91,9 @@ docker run --rm -v "$PWD:/work" vtint-env python3 experiments/bench/summarize.py
 로컬 Linux에서는 컨테이너 안쪽 명령만 실행합니다. 새 결과는 `results/local/week14/`에 저장합니다. 측정 규칙, 출력 저장, Mac의 별도 벤치는 [실험 안내](experiments/README.md)를 참고하세요.
 
 ## 결과와 한계
+
+Linux 검증 결과는 **92 passed, 7 skipped**입니다. gdb 미설치로 4개, 미지원 입력(-O1·-O2·PIE) 거부로 3개가 건너뛰어졌습니다. [테스트 출력](results/submission_validation/pytest_output.txt)과 [실행 환경](results/submission_validation/env.txt)을 참고하세요. Docker 및 실제 Mac·Windows에서의 재실행은 수행하지 않았으며, 아래 Mac·Windows 자료는 기존 팀 측정 결과입니다.
+
 
 - [최종 보고서](report/final_report.pdf), [14주차 결과표·해석](results/week14/EXPERIMENT_RESULTS.md)
 - [Mac 결과](results/week14_mac/README.md), [Windows 결과](results/week14_windows/)

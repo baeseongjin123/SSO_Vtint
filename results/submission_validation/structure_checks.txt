@@ -1,9 +1,0 @@
-PASS: all 170 original week14 files retained
-PASS: final report PDF, fixed case definitions and C++ sources, runtime and linker unchanged
-PASS: 97 original raw logs, CSV, environment files and figures unchanged
-PASS: tracked Python and shell syntax
-PASS: Markdown relative file links (anchors not checked)
-PASS: existing output, reserved name, traversal and missing-name guards
-PASS: missing original CSV stops figure generation without changing figures
-PASS: Docker test wrapper preserves multi-word argument (mock only)
-PASS: diff whitespace, excluding original Mac slow pytest log

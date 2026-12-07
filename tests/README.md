@@ -20,7 +20,7 @@ bash test.sh tests/test_week13.py
 | `test_runtime_unit.py` | 검사 루틴 단위 동작 |
 | `test_false_positive.py` | 다중 상속·반복 호출·여러 페이지 등 오탐 |
 
-기존 기준 환경 결과는 99개 중 96 통과, 3 skip입니다. `-O1`·`-O2`·PIE 거부가 skip 3개에 해당합니다. gdb 부재 또는 에뮬레이션 제약은 별도 skip/실패를 만들 수 있습니다. 이번 정리에서 실제로 실행한 결과는 [VALIDATION.md](../docs/VALIDATION.md)에 기록합니다.
+기존 기준 환경 결과는 99개 중 96 통과, 3 skip입니다. `-O1`·`-O2`·PIE 거부가 skip 3개에 해당합니다. gdb 부재 또는 에뮬레이션 제약은 별도 skip/실패를 만들 수 있습니다. Linux 검증 결과(92 passed, 7 skipped)는 [테스트 출력](../results/submission_validation/pytest_output.txt)에서 확인할 수 있습니다.
 
 출력: `results/local/before_after.md`, `env.txt`, `week13_results.md`, `logs/`.
 

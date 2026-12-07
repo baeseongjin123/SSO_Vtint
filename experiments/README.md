@@ -50,7 +50,7 @@ VTINT_FASTPATH=0 bash test.sh > results/local/week14/pytest_fastpath0.txt 2>&1
 bash test.sh > results/local/week14/pytest_fastpath1.txt 2>&1
 ```
 
-기존 보고서의 결과·그림은 [results/week14/](../results/week14/README.md)에 보존한다.
+기존 보고서의 결과·그림은 [results/week14/](../results/week14/)에 보존한다.
 당시 원본은 일부 누락되어 있으므로 재실행 값을 과거 원본으로 표시하지 않는다.
 `VTINT_BENCH_DIR`로 본측정 출력 폴더를 지정할 수 있다.
 
